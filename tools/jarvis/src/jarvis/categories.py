@@ -14,6 +14,7 @@ from datetime import datetime, tzinfo
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
+from .contract import Field, Preset
 from .secrets import resolve
 
 if TYPE_CHECKING:
@@ -64,6 +65,9 @@ class Provider(ABC):
 
     type_name: ClassVar[str] = ""
     categories: ClassVar[frozenset[str]] = frozenset()
+    # Setup contract (see contract.py): what this type needs, and known services.
+    fields: ClassVar[tuple[Field, ...]] = ()
+    presets: ClassVar[tuple[Preset, ...]] = ()
 
     def __init__(self, spec: ProviderSpec, ctx: Context):
         self.spec = spec
@@ -96,6 +100,14 @@ class Provider(ABC):
     def check(self) -> str:
         """Cheap reachability test for `jarvis providers`. Raise on failure."""
         return "ok"
+
+    def discover(self) -> dict[str, Any]:
+        """Probe the service and suggest option values, e.g. IMAP folder names.
+
+        Return {"suggest": {option: value}, "info": {...}}. Types that can't
+        discover anything leave this as is.
+        """
+        raise ProviderError(f"{self.name}: type {self.type_name!r} has nothing to discover")
 
 
 class Source(Provider):

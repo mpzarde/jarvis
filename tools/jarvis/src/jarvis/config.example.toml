@@ -1,11 +1,12 @@
 # Jarvis config: ~/.config/jarvis/config.toml
-# Secrets are references only: keychain:<service>/<name> (set with `jarvis secret set`)
+# Reference only: `jarvis setup` writes this file for you (see the jarvis skill).
+# Secrets are references only: keychain:<service>/<name> (collected by `jarvis setup secret`)
 # or env:<NAME> (e.g. from ~/.config/jarvis/.env). Never put a password here.
 
 mode = "suggest"                 # suggest: nothing is moved. act: archive/junk for real.
 timezone = "America/Toronto"
 # state_dir = "~/.local/share/jarvis"   # action log
-# skills_dir = "~/Projects/jarvis/.agents/skills"
+# skills_dir = "~/my-skills"            # default: the skills bundled with Jarvis
 
 # --- Accounts: logins, defined once and shared by providers ------------------
 

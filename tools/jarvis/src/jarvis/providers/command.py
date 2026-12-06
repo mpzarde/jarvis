@@ -23,12 +23,28 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ..categories import INPUT_CATEGORIES, ProviderError, Source
+from ..contract import Field
 from ..items import Item
 from ..registry import provider_type
 
 
 @provider_type("command", categories=set(INPUT_CATEGORIES))
 class CommandSource(Source):
+    """Any program that prints items as JSON (handoff, knowhow, scripts)."""
+
+    fields = (
+        Field(
+            "command",
+            "Program and arguments that print a JSON list of items (no shell)",
+            kind="list",
+            required=True,
+            example=["handoff", "list", "--open", "--json"],
+        ),
+        Field("read_command", "Optional; prints one item's detail. {id} is replaced", kind="list"),
+        Field("timeout", "Seconds before the command is stopped", kind="int", default=30),
+        Field("meta", "Merged into every item's meta", kind="map", example={"delegable": True}),
+    )
+
     def _argv(self, key: str) -> list[str]:
         argv = self.require(key)
         if not isinstance(argv, list) or not argv or not all(isinstance(a, str) for a in argv):

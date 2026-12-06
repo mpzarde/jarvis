@@ -117,6 +117,11 @@ to = ["mail.gmail:me", "messenger.discord:me"]   # named destinations only
 file = ["store.local"]
 ```
 
+Nobody edits this file by hand: `jarvis setup` writes it from each type's setup
+contract (fields, presets, discovery), driven by an agent with the `jarvis` skill.
+See [tools/jarvis/README.md](../tools/jarvis/README.md). `[accounts]` is optional:
+setup writes logins inline per instance.
+
 Config lives in `~/.config/jarvis/config.toml`, outside the repo. The repo has
 `config.example.toml`. Secrets are `keychain:` references resolved through
 `keyring`: the Keychain on macOS, the Secret Service on Linux.
@@ -137,7 +142,7 @@ tools. It doesn't get one tool per provider:
 
 - **Safety lives in the server, not in the prompt.** Suggest mode, never deleting,
   and named destinations only are enforced by these tools whichever agent calls them.
-- **Skills as MCP prompts.** The server also offers each skill in `.agents/skills/`
+- **Skills as MCP prompts.** The server also offers each bundled skill
   as an MCP prompt (`morning`, ...). That way an MCP client that never reads the
   repo still gets the judgment along with the tools.
 - **Transports.**

@@ -1,29 +1,50 @@
-"""`jarvis`: admin commands for humans and launchd. Agents use the MCP server.
+"""jarvis: set up and run the Jarvis MCP server. Agents use the server's tools;
+this command is for setup, checks and debugging. Setup commands print JSON.
 
-jarvis serve                 run the MCP server on stdio
-jarvis providers             check every provider
-jarvis call <tool> [JSON]    call one MCP tool by hand, e.g. jarvis call gather '{"since":"2d"}'
-jarvis init                  write a starter config
-jarvis secret set <ref>      store a secret in the OS keyring
+    jarvis --skill [name]        print a skill for an agent (default: jarvis, the setup skill)
+    jarvis serve                 run the MCP server on stdio
+    jarvis setup ...             configure Jarvis (status, types, add, secret, discover, check, ...)
+    jarvis providers             check every provider (human-readable)
+    jarvis call <tool> [JSON]    call one MCP tool by hand
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
-import getpass
 import json
 import sys
-from importlib.resources import files
 from pathlib import Path
 
+from . import __version__, secrets, skills
 from . import config as config_mod
-from . import secrets
+from . import setup as setup_mod
 from .core import Jarvis
 
 
+def _path(args) -> Path:
+    return (args.config or config_mod.default_path()).expanduser()
+
+
 def _jarvis(args) -> Jarvis:
-    return Jarvis(config_mod.load(args.config))
+    return Jarvis(config_mod.load(_path(args)))
+
+
+def _print(data) -> None:
+    print(json.dumps(data, indent=2, default=str))
+
+
+def _sets(pairs: list[str]) -> dict[str, str]:
+    out = {}
+    for pair in pairs or []:
+        key, sep, value = pair.partition("=")
+        if not sep or not key:
+            raise setup_mod.SetupError(f"expected key=value, got {pair!r}")
+        out[key.strip()] = value
+    return out
+
+
+# ----- commands ------------------------------------------------------------------
 
 
 def cmd_serve(args) -> int:
@@ -39,9 +60,6 @@ def cmd_serve(args) -> int:
 def cmd_providers(args) -> int:
     jarvis = _jarvis(args)
     rows = jarvis.providers(check=not args.no_check)
-    if args.json:
-        print(json.dumps({"mode": jarvis.config.mode, "providers": rows}, indent=2))
-        return 0
     print(f"mode: {jarvis.config.mode}   config: {jarvis.config.path}")
     for row in rows:
         line = f"  {row['name']:<24} {row['type']:<10} {row['status']}"
@@ -52,6 +70,8 @@ def cmd_providers(args) -> int:
 
 
 def cmd_call(args) -> int:
+    from mcp.server.mcpserver.exceptions import ToolError
+
     from .server import build
 
     try:
@@ -59,8 +79,6 @@ def cmd_call(args) -> int:
     except json.JSONDecodeError as exc:
         print(f"arguments must be a JSON object: {exc}", file=sys.stderr)
         return 2
-    from mcp.server.mcpserver.exceptions import ToolError
-
     server = build(_jarvis(args))
     try:
         result = asyncio.run(server.call_tool(args.tool, arguments))
@@ -70,69 +88,136 @@ def cmd_call(args) -> int:
     payload = getattr(result, "structured_content", None)
     if payload is None:
         payload = [getattr(block, "text", str(block)) for block in result.content]
-    print(json.dumps(payload, indent=2, default=str))
+    _print(payload)
     return 1 if getattr(result, "is_error", False) else 0
 
 
-def cmd_init(args) -> int:
-    path = (args.config or config_mod.default_path()).expanduser()
-    if path.exists() and not args.force:
-        print(f"{path} exists; not overwriting (use --force)", file=sys.stderr)
-        return 1
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(files("jarvis").joinpath("config.example.toml").read_text())
-    print(f"wrote {path}; edit it, then run: jarvis secret set <ref> and jarvis providers")
-    return 0
+def cmd_setup(args) -> int:
+    path = _path(args)
+    action = args.action
+    if action == "status":
+        result = setup_mod.status(path, check=args.check)
+    elif action == "types":
+        result = setup_mod.types(args.category)
+    elif action == "init":
+        result = setup_mod.init(path, args.timezone)
+    elif action == "add":
+        result = setup_mod.add(path, args.instance, args.type, args.preset, _sets(args.set))
+    elif action == "set":
+        result = setup_mod.set_options(path, args.instance, _sets(args.pairs))
+    elif action in ("enable", "disable"):
+        result = setup_mod.enable(path, args.instance, action == "enable")
+    elif action == "remove":
+        result = setup_mod.remove(path, args.instance)
+    elif action == "secret":
+        result = setup_mod.secret(path, args.instance, args.field, args.wait, args.timeout)
+    elif action == "discover":
+        result = setup_mod.discover(path, args.instance, args.apply)
+    elif action == "check":
+        result = setup_mod.check(path, args.instance)
+    elif action == "deliver":
+        result = setup_mod.deliver(path, args.name, args.to or [], args.file or [])
+    elif action == "mode":
+        result = setup_mod.set_mode(path, args.mode)
+    else:  # "mcp"; argparse rejects anything else
+        result = setup_mod.mcp(args.client)
+    _print(result)
+    return 1 if result.get("ok") is False else 0
 
 
-def cmd_secret(args) -> int:
-    value = getpass.getpass(f"value for {args.ref}: ")
-    if not value:
-        print("empty; nothing stored", file=sys.stderr)
-        return 1
-    secrets.store(args.ref, value)
-    print(f"stored {args.ref}")
-    return 0
+# ----- parser ----------------------------------------------------------------------
+
+
+def _setup_parser(sub) -> None:
+    p = sub.add_parser("setup", help="configure Jarvis (JSON output)")
+    ss = p.add_subparsers(dest="action", required=True)
+
+    s = ss.add_parser("status", help="what is configured and what to do next")
+    s.add_argument("--check", action="store_true", help="also contact every provider")
+    s = ss.add_parser("types", help="provider types and their setup contracts")
+    s.add_argument("category", nargs="?")
+    s = ss.add_parser("init", help="create a config (suggest mode, local store)")
+    s.add_argument("--timezone")
+
+    s = ss.add_parser("add", help="add a provider instance, e.g. mail.gmail")
+    s.add_argument("instance")
+    s.add_argument("--type", required=True)
+    s.add_argument("--preset")
+    s.add_argument("--set", action="append", metavar="KEY=VALUE", help="option; repeatable")
+    s = ss.add_parser("set", help="change options of an instance")
+    s.add_argument("instance")
+    s.add_argument("pairs", nargs="+", metavar="KEY=VALUE", help="empty value removes the option")
+    for name in ("enable", "disable", "remove"):
+        s = ss.add_parser(name, help=f"{name} an instance")
+        s.add_argument("instance")
+
+    s = ss.add_parser("secret", help="let the user enter an instance's secret")
+    s.add_argument("instance")
+    s.add_argument("--field", help="secret field (default: the first)")
+    s.add_argument("--wait", action="store_true", help="wait until the secret is stored")
+    s.add_argument("--timeout", type=float, default=600)
+    s = ss.add_parser("discover", help="probe an instance and suggest options")
+    s.add_argument("instance")
+    s.add_argument("--apply", action="store_true", help="write the suggestions")
+    s = ss.add_parser("check", help="contact providers")
+    s.add_argument("instance", nargs="?")
+
+    s = ss.add_parser("deliver", help="where a result goes, e.g. morning")
+    s.add_argument("name")
+    s.add_argument("--to", action="append", metavar="PROVIDER:DEST")
+    s.add_argument("--file", action="append", metavar="STORE")
+    s = ss.add_parser("mode", help="suggest (nothing moves) or act")
+    s.add_argument("mode", choices=config_mod.MODES)
+    s = ss.add_parser("mcp", help="how to connect an agent to the server")
+    s.add_argument("client", nargs="?")
+    p.set_defaults(fn=cmd_setup)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="jarvis", description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(
+        prog="jarvis", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--version", action="version", version=f"jarvis {__version__}")
+    parser.add_argument(
+        "--skill", nargs="?", const="jarvis", metavar="NAME", help="print a skill and exit"
+    )
     parser.add_argument(
         "--config",
         type=Path,
-        help="config file (default $JARVIS_CONFIG or ~/.config/jarvis/config.toml)",
+        help="config file (default: $JARVIS_CONFIG or ~/.config/jarvis/config.toml)",
     )
-    sub = parser.add_subparsers(dest="command", required=True)
+    sub = parser.add_subparsers(dest="command")
 
     p = sub.add_parser("serve", help="run the MCP server")
     p.add_argument("--http", action="store_true", help="streamable HTTP (not built yet)")
     p.set_defaults(fn=cmd_serve)
-
     p = sub.add_parser("providers", help="list and check providers")
     p.add_argument("--no-check", action="store_true", help="don't contact providers")
-    p.add_argument("--json", action="store_true")
     p.set_defaults(fn=cmd_providers)
-
     p = sub.add_parser("call", help="call one MCP tool by hand")
     p.add_argument("tool")
     p.add_argument("arguments", nargs="?", help="JSON object of arguments")
     p.set_defaults(fn=cmd_call)
-
-    p = sub.add_parser("init", help="write a starter config")
-    p.add_argument("--force", action="store_true")
-    p.set_defaults(fn=cmd_init)
-
-    p = sub.add_parser("secret", help="manage keyring secrets")
-    ssub = p.add_subparsers(dest="action", required=True)
-    s = ssub.add_parser("set", help="store a secret, e.g. keychain:jarvis/gmail")
-    s.add_argument("ref")
-    s.set_defaults(fn=cmd_secret)
+    _setup_parser(sub)
 
     args = parser.parse_args(argv)
+    if args.skill:
+        try:
+            sys.stdout.write(skills.get(args.skill))
+        except KeyError as exc:
+            print(str(exc).strip('"'), file=sys.stderr)
+            return 2
+        return 0
+    if not args.command:
+        parser.print_help()
+        return 2
     try:
         return args.fn(args)
-    except (config_mod.ConfigError, secrets.SecretError) as exc:
-        print(exc, file=sys.stderr)
+    except (config_mod.ConfigError, secrets.SecretError, setup_mod.SetupError) as exc:
+        if args.command == "setup":
+            _print({"ok": False, "error": str(exc)})
+        else:
+            print(exc, file=sys.stderr)
         return 2
 
 

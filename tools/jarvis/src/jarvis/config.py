@@ -155,7 +155,7 @@ def parse(data: dict[str, Any], path: Path) -> Config:
 def load(path: Path | None = None) -> Config:
     path = (path or default_path()).expanduser()
     if not path.exists():
-        raise ConfigError(path, ["config file not found; create one with: jarvis init"])
+        raise ConfigError(path, ["config file not found; create one with: jarvis setup init"])
     load_dotenv(path.parent / ".env")
     try:
         data = tomllib.loads(path.read_text())

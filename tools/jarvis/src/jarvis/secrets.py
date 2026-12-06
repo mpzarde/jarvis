@@ -42,7 +42,7 @@ def resolve(ref: str) -> str:
         value = keyring.get_password(service, name)
         if value is None:
             raise SecretError(
-                f"no keyring entry {service}/{name}; set it with: jarvis secret set {ref}"
+                f"no keyring entry {service}/{name}; run: jarvis setup secret <instance>"
             )
         return value
     raise SecretError("secrets must be references (keychain:... or env:...), not values")

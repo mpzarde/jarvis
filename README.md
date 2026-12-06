@@ -6,14 +6,21 @@ Personal agent workflows that run on my own machines, prefer my local model
 ## Pieces
 | Piece | Status | Design |
 |---|---|---|
-| Jarvis MCP server | step 1 built: core, `imap`, `folder`, `command` | [tools/jarvis](tools/jarvis/README.md), [docs/providers.md](docs/providers.md) |
+| Jarvis MCP server | step 1 built: core, `imap`, `folder`, `command`, agent-driven setup | [tools/jarvis](tools/jarvis/README.md), [docs/providers.md](docs/providers.md) |
 | Morning brief | skill drafted | [docs/morning-brief.md](docs/morning-brief.md) |
+
+## Getting started
+Give an agent the setup skill and ask it to set up Jarvis:
+```sh
+uvx --from "git+ssh://git@github.com/mpzarde/jarvis.git#subdirectory=tools/jarvis" jarvis --skill
+```
+See [tools/jarvis/README.md](tools/jarvis/README.md).
 
 ## Layout
 ```
 AGENTS.md              instructions for every agent (CLAUDE.md just imports it)
 docs/<piece>.md        design notes, one per piece
-.agents/skills/<name>/ skills (SKILL.md); .claude/skills symlinks here
+.agents/skills/<name>/ skills; links into tools/jarvis/src/jarvis/agent_skills/
 tools/jarvis/          the Jarvis MCP server: tools that do the I/O
 docs/extending.md      how to add providers, categories, tools
 ```

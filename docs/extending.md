@@ -43,12 +43,31 @@ When a source needs actions (archive, complete, send), real auth, or is used oft
    - Read options with `self.option(...)` / `self.require(...)` (these fall back
      to the linked account) and secrets with `self.secret("password")`.
    - Raise `ProviderError` with a clear message. Never put a secret in it.
+   - Declare the **setup contract** so `jarvis setup` (and the agent) can
+     configure the type without code changes elsewhere:
+     ```python
+     fields = (
+         Field("url", "CalDAV server", required=True, example="https://caldav.icloud.com"),
+         Field("user", "Login", required=True),
+         Field("password", "App-specific password", kind="secret", required=True),
+         Field("calendars", "Calendar names, or * for all", kind="list", default=["*"]),
+     )
+     presets = (Preset("icloud", "iCloud Calendar", {"url": "https://caldav.icloud.com"},
+                       "App-specific password: https://account.apple.com ..."),)
+
+     def discover(self) -> dict:   # optional: probe and suggest options
+         return {"suggest": {"calendars": [...]}, "info": {...}}
+     ```
+     Field kinds: text, secret, int, bool, list, map, choice, path. Secret fields
+     are never set on the command line: setup gives them a keyring reference and
+     collects the value from Martin. Once a type declares fields, unknown options
+     in its config are errors.
 2. Add the module to `BUILTIN_MODULES` in `registry.py`.
 3. Add tests in `tests/`. Keep parsing in pure functions so it can be tested
    without the service (see `test_imap_parse.py`). Tests must not need network
    or accounts.
-4. Document the type and its options in [providers.md](providers.md) and add a
-   commented example to `config.example.toml`.
+4. Document the type in [providers.md](providers.md). Its fields and presets
+   document themselves through `jarvis setup types`.
 
 ## 3. A provider type in another package
 A separate Python package can register types without touching this repo:

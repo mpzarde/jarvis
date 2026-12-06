@@ -31,6 +31,7 @@ from html.parser import HTMLParser
 from typing import Any
 
 from ..categories import ProviderError, Sender, Source
+from ..contract import Field, Preset
 from ..items import Item
 from ..registry import provider_type
 
@@ -195,6 +196,55 @@ def parse_fetch(data: list[Any]) -> list[dict[str, Any]]:
     return out
 
 
+_LIST = re.compile(rb'^\((?P<flags>[^)]*)\) (?P<delim>"(?:[^"\\]|\\.)*"|NIL) (?P<name>.+)$')
+
+
+def parse_list(lines: list[Any]) -> list[dict[str, Any]]:
+    """Folders from an IMAP LIST response: name and flags (incl. SPECIAL-USE)."""
+    folders = []
+    for line in lines:
+        if isinstance(line, tuple):  # name sent as a literal
+            line = line[0].rsplit(b" ", 1)[0] + b" " + b'"' + line[1] + b'"'
+        if not isinstance(line, bytes):
+            continue
+        match = _LIST.match(line.strip())
+        if not match:
+            continue
+        name = match.group("name").decode("utf-8", errors="replace").strip()
+        if name.startswith('"') and name.endswith('"'):
+            name = name[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        flags = match.group("flags").decode().split()
+        folders.append({"name": name, "flags": flags})
+    return folders
+
+
+def suggest_folders(folders: list[dict[str, Any]]) -> dict[str, str]:
+    """Pick archive and junk folders: SPECIAL-USE flags first, then common names."""
+
+    def by_flag(*wanted: str) -> str | None:
+        for flag in wanted:
+            for f in folders:
+                if flag.lower() in (x.lower() for x in f["flags"]):
+                    return f["name"]
+        return None
+
+    def by_name(*names: str) -> str | None:
+        lowered = {f["name"].lower(): f["name"] for f in folders}
+        for n in names:
+            if n.lower() in lowered:
+                return lowered[n.lower()]
+        return None
+
+    out = {}
+    archive = by_flag("\\Archive", "\\All") or by_name("Archive", "Archives")
+    junk = by_flag("\\Junk") or by_name("Junk", "Spam", "Junk E-mail", "Junk Email", "Bulk Mail")
+    if archive:
+        out["archive"] = archive
+    if junk:
+        out["junk"] = junk
+    return out
+
+
 def quote_mailbox(name: str) -> str:
     return '"' + name.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
@@ -204,7 +254,75 @@ def quote_mailbox(name: str) -> str:
 
 @provider_type("imap", categories={"mail"})
 class ImapMail(Source, Sender):
+    """Mail over IMAP (read, archive, junk) and SMTP (send). Gmail, iCloud, Fastmail, any IMAP host."""
+
     actions = ("archive", "junk")
+    fields = (
+        Field("host", "IMAP server", required=True, example="imap.gmail.com"),
+        Field("port", "IMAP port (TLS)", kind="int", default=993),
+        Field("user", "Login, usually the email address", required=True, example="you@gmail.com"),
+        Field(
+            "password",
+            "App password (never the main account password)",
+            kind="secret",
+            required=True,
+        ),
+        Field(
+            "smtp_host",
+            "SMTP server; default: host with imap replaced by smtp",
+            example="smtp.gmail.com",
+        ),
+        Field("smtp_port", "SMTP port: 465 (TLS) or 587 (STARTTLS)", kind="int", default=465),
+        Field("inbox", "Folder to read", default="INBOX"),
+        Field("archive", "Folder 'archive' moves mail to; found by discover", example="Archive"),
+        Field("junk", "Folder 'junk' moves mail to; found by discover", example="Junk"),
+        Field(
+            "destinations",
+            "Named addresses deliver may send to (the only ones it can reach)",
+            kind="map",
+            example={"me": "you@example.com"},
+        ),
+        Field("max_items", "Newest messages considered per gather", kind="int", default=200),
+        Field(
+            "max_fetch_bytes",
+            "Larger messages are listed from headers only",
+            kind="int",
+            default=262_144,
+        ),
+    )
+    presets = (
+        Preset(
+            "gmail",
+            "Gmail / Google Workspace",
+            {"host": "imap.gmail.com", "archive": "[Gmail]/All Mail", "junk": "[Gmail]/Spam"},
+            "Gmail app password: turn on 2-Step Verification, then create one at "
+            "https://myaccount.google.com/apppasswords",
+        ),
+        Preset(
+            "icloud",
+            "iCloud Mail",
+            {"host": "imap.mail.me.com", "smtp_port": 587, "archive": "Archive", "junk": "Junk"},
+            "iCloud app-specific password: https://account.apple.com -> Sign-In and Security "
+            "-> App-Specific Passwords",
+        ),
+        Preset(
+            "fastmail",
+            "Fastmail",
+            {
+                "host": "imap.fastmail.com",
+                "smtp_host": "smtp.fastmail.com",
+                "archive": "Archive",
+                "junk": "Spam",
+            },
+            "Fastmail app password: Settings -> Privacy & Security -> Manage app passwords",
+        ),
+        Preset(
+            "other",
+            "Any IMAP server; run discover to find its folders",
+            {},
+            "An app password if the provider offers them",
+        ),
+    )
 
     @property
     def is_gmail(self) -> bool:
@@ -249,6 +367,17 @@ class ImapMail(Source, Sender):
                 f"{self.name}: id {item_id!r} is stale (mailbox changed); gather again"
             )
         return uid
+
+    def discover(self) -> dict[str, Any]:
+        with self._imap() as conn:
+            typ, data = conn.list()
+            if typ != "OK":
+                raise ProviderError(f"{self.name}: cannot list folders")
+        folders = parse_list(data)
+        return {
+            "suggest": suggest_folders(folders),
+            "info": {"folders": [f["name"] for f in folders]},
+        }
 
     def check(self) -> str:
         with self._imap() as conn:

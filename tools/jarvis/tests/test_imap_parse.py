@@ -94,3 +94,24 @@ def test_parse_fetch_with_literal_and_trailing_flags():
 def test_quote_mailbox():
     assert quote_mailbox("[Gmail]/All Mail") == '"[Gmail]/All Mail"'
     assert quote_mailbox('a"b') == '"a\\"b"'
+
+
+def test_parse_list_and_suggest_gmail():
+    from jarvis.providers.imap import parse_list, suggest_folders
+
+    lines = [
+        b'(\\HasNoChildren) "/" "INBOX"',
+        b'(\\All \\HasNoChildren) "/" "[Gmail]/All Mail"',
+        b'(\\HasNoChildren \\Junk) "/" "[Gmail]/Spam"',
+        b'(\\HasNoChildren \\Trash) "/" "[Gmail]/Trash"',
+    ]
+    folders = parse_list(lines)
+    assert [f["name"] for f in folders][1] == "[Gmail]/All Mail"
+    assert suggest_folders(folders) == {"archive": "[Gmail]/All Mail", "junk": "[Gmail]/Spam"}
+
+
+def test_suggest_prefers_archive_flag_then_names():
+    from jarvis.providers.imap import parse_list, suggest_folders
+
+    folders = parse_list([b'(\\Archive) "." Archive', b'(\\HasNoChildren) "." "Junk E-mail"'])
+    assert suggest_folders(folders) == {"archive": "Archive", "junk": "Junk E-mail"}

@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ..categories import ProviderError, Store
+from ..contract import Field, Preset
 from ..registry import provider_type
 
 KEY = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$")
@@ -21,6 +22,21 @@ HISTORY = ".history"
 
 @provider_type("folder", categories={"store"})
 class FolderStore(Store):
+    """Markdown files in a folder; overwritten entries are kept under .history/."""
+
+    fields = (
+        Field(
+            "path",
+            "Folder for entries",
+            kind="path",
+            required=True,
+            default="~/.local/share/jarvis/store",
+        ),
+    )
+    presets = (
+        Preset("local", "A folder on this machine", {"path": "~/.local/share/jarvis/store"}),
+    )
+
     @property
     def root(self) -> Path:
         return Path(self.require("path")).expanduser()

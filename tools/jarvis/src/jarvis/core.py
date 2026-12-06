@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import registry
+from . import contract, registry
 from .categories import CATEGORIES, INPUT_CATEGORIES, Context, Provider, Sender, Source, Store
 from .config import Config, ProviderSpec
 from .timeutil import window
@@ -53,6 +53,9 @@ class Jarvis:
             if spec.category not in cls.categories:
                 served = ", ".join(sorted(cls.categories))
                 raise JarvisError(f"type {spec.type!r} serves {served}, not {spec.category}")
+            problems = contract.validate(cls, {**spec.account, **spec.options})
+            if problems:
+                raise JarvisError("; ".join(problems))
             self._providers[spec.full_name] = cls(spec, self.ctx)
         except Exception as exc:  # a bad entry must not take the others down
             self._broken[spec.full_name] = _describe(exc)
@@ -67,6 +70,10 @@ class Jarvis:
         if base is not None and not isinstance(provider, base):
             raise JarvisError(f"provider {name} cannot do that ({provider.category} provider)")
         return provider
+
+    def provider(self, name: str) -> Provider:
+        """An enabled, working provider instance by name, e.g. mail.gmail."""
+        return self._get(name)
 
     def _by_category(self, category: str) -> list[Provider]:
         return [p for p in self._providers.values() if p.category == category]

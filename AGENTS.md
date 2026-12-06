@@ -24,6 +24,10 @@ The first piece is the **morning brief** (see `docs/morning-brief.md`).
 - **Supported APIs only.** No private or reverse-engineered APIs, no scraping, and no
   storing main account passwords. If a source has no supported API off a platform,
   it is read only on that platform.
+- **No manual setup.** The only manual step is installing the `jarvis` skill into
+  an agent (`jarvis --skill`). Everything else goes through `jarvis setup`, driven
+  by provider setup contracts. Secrets are typed by Martin into a prompt or local
+  form, never into a chat or a command line.
 - **Secrets** come from the OS keyring (macOS Keychain, Linux Secret Service) or `.env`
   (gitignored), never committed.
 
@@ -42,7 +46,8 @@ The first piece is the **morning brief** (see `docs/morning-brief.md`).
 
 ## Layout
 - `docs/` holds the design notes, one per piece.
-- `.agents/skills/<name>/SKILL.md` holds the skills.
+- Skills live in `tools/jarvis/src/jarvis/agent_skills/<name>/SKILL.md` so they ship
+  with the package; `.agents/skills/<name>` links there.
 - `tools/jarvis/` holds the Jarvis MCP server (Python, uv), its providers and a small
   admin CLI. See `tools/jarvis/README.md`.
   Integrations are categories (mail, calendar, todo, notes, messenger, store), each

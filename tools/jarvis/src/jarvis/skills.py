@@ -1,4 +1,5 @@
-"""Skills from .agents/skills/<name>/SKILL.md, offered as MCP prompts."""
+"""Skills bundled in jarvis/agent_skills/<name>/SKILL.md (the repo's .agents/skills
+links here). Offered as MCP prompts and printed by `jarvis --skill`."""
 
 from __future__ import annotations
 
@@ -13,16 +14,23 @@ class Skill:
     body: str
 
 
+BUNDLED = Path(__file__).parent / "agent_skills"
+
+
 def find_dir(configured: Path | None) -> Path | None:
-    """The configured skills_dir, else the nearest .agents/skills above this package or the cwd."""
+    """The configured skills_dir, else the skills bundled with this package."""
     if configured:
         return configured if configured.is_dir() else None
-    for start in (Path(__file__).resolve(), Path.cwd().resolve()):
-        for parent in (start, *start.parents):
-            candidate = parent / ".agents" / "skills"
-            if candidate.is_dir():
-                return candidate
-    return None
+    return BUNDLED if BUNDLED.is_dir() else None
+
+
+def get(name: str, directory: Path | None = None) -> str:
+    """The full SKILL.md text of one skill, for `jarvis --skill`."""
+    path = (directory or BUNDLED) / name / "SKILL.md"
+    if not path.is_file():
+        known = ", ".join(s.name for s in load(directory or BUNDLED)) or "none"
+        raise KeyError(f"no skill {name!r} (known: {known})")
+    return path.read_text()
 
 
 def parse(name: str, text: str) -> Skill:
