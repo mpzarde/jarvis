@@ -1,0 +1,54 @@
+# Jarvis config: ~/.config/jarvis/config.toml
+# Secrets are references only: keychain:<service>/<name> (set with `jarvis secret set`)
+# or env:<NAME> (e.g. from ~/.config/jarvis/.env). Never put a password here.
+
+mode = "suggest"                 # suggest: nothing is moved. act: archive/junk for real.
+timezone = "America/Toronto"
+# state_dir = "~/.local/share/jarvis"   # action log
+# skills_dir = "~/Projects/jarvis/.agents/skills"
+
+# --- Accounts: logins, defined once and shared by providers ------------------
+
+[accounts.gmail]
+user = "you@gmail.com"
+password = "keychain:jarvis/gmail"           # Gmail app password
+
+[accounts.icloud]
+user = "you@icloud.com"
+password = "keychain:jarvis/icloud"          # iCloud app-specific password
+
+# --- Providers, grouped by category: [<category>.<name>] ----------------------
+
+[mail.gmail]
+type = "imap"
+account = "gmail"
+host = "imap.gmail.com"
+archive = "[Gmail]/All Mail"                 # moving here removes the Inbox label
+junk = "[Gmail]/Spam"
+destinations = { me = "you@gmail.com" }      # the only addresses deliver can reach
+
+[mail.icloud]
+type = "imap"
+account = "icloud"
+host = "imap.mail.me.com"
+smtp_port = 587                              # iCloud SMTP uses STARTTLS
+archive = "Archive"
+junk = "Junk"
+
+[todo.handoff]                               # any program that prints items as JSON
+type = "command"
+command = ["handoff", "list", "--open", "--json"]
+meta = { delegable = true }
+enabled = false                              # until handoff can print JSON
+
+[store.local]
+type = "folder"
+path = "~/.local/share/jarvis/store"
+
+# Not built yet: caldav, graph, todoist, eventkit, discord. See docs/providers.md.
+
+# --- Where results go ---------------------------------------------------------
+
+[deliver.morning]
+to = ["mail.gmail:me"]                       # <provider>:<destination name>
+file = ["store.local"]                       # also filed as morning/<date> and morning/latest

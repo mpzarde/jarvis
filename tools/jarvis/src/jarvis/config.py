@@ -1,0 +1,164 @@
+"""Load and validate ~/.config/jarvis/config.toml.
+
+Layout (see config.example.toml):
+    mode, timezone, ...           top-level settings
+    [accounts.<name>]             logins, shared by providers
+    [<category>.<name>]           providers, e.g. [mail.gmail]
+    [deliver.<name>]              where results go
+"""
+
+from __future__ import annotations
+
+import os
+import tomllib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from .categories import CATEGORIES
+from .secrets import SECRET_KEYS, is_ref, load_dotenv
+
+CONFIG_ENV = "JARVIS_CONFIG"
+DEFAULT_CONFIG = Path("~/.config/jarvis/config.toml")
+DEFAULT_STATE = Path("~/.local/share/jarvis")
+MODES = ("suggest", "act")
+SETTINGS = {"mode", "timezone", "state_dir", "skills_dir", "gather_timeout"}
+
+
+class ConfigError(Exception):
+    def __init__(self, path: Path, problems: list[str]):
+        self.problems = problems
+        super().__init__(f"{path}:\n  - " + "\n  - ".join(problems))
+
+
+@dataclass
+class ProviderSpec:
+    category: str
+    name: str
+    type: str
+    options: dict[str, Any]
+    account: dict[str, Any] = field(default_factory=dict)
+    enabled: bool = True
+
+    @property
+    def full_name(self) -> str:
+        return f"{self.category}.{self.name}"
+
+
+@dataclass
+class DeliverSpec:
+    name: str
+    to: list[str]  # "<category>.<provider>:<destination>"
+    file: list[str]  # store providers, e.g. "store.local"
+
+
+@dataclass
+class Config:
+    path: Path
+    mode: str = "suggest"
+    timezone: str | None = None
+    state_dir: Path = DEFAULT_STATE.expanduser()
+    skills_dir: Path | None = None
+    gather_timeout: float = 90.0
+    providers: list[ProviderSpec] = field(default_factory=list)
+    deliver: dict[str, DeliverSpec] = field(default_factory=dict)
+
+
+def default_path() -> Path:
+    return Path(os.environ.get(CONFIG_ENV, DEFAULT_CONFIG)).expanduser()
+
+
+def _secret_problems(where: str, table: dict[str, Any]) -> list[str]:
+    problems = []
+    for key, value in table.items():
+        if isinstance(value, dict):
+            problems += _secret_problems(f"{where}.{key}", value)
+        elif key in SECRET_KEYS and not is_ref(value):
+            problems.append(
+                f"{where}.{key} must be a reference (keychain:<service>/<name> or env:<NAME>),"
+                " never the secret itself"
+            )
+    return problems
+
+
+def parse(data: dict[str, Any], path: Path) -> Config:
+    problems: list[str] = []
+    cfg = Config(path=path)
+
+    accounts = data.get("accounts", {})
+    deliver = data.get("deliver", {})
+    for key, value in data.items():
+        if key in SETTINGS or key in ("accounts", "deliver"):
+            continue
+        if key in CATEGORIES:
+            continue
+        hint = "a category" if isinstance(value, dict) else "a setting"
+        problems.append(f"unknown {hint} {key!r}")
+
+    mode = os.environ.get("JARVIS_MODE") or data.get("mode", "suggest")
+    if mode not in MODES:
+        problems.append(f"mode must be one of {MODES}, got {mode!r}")
+    cfg.mode = mode
+    cfg.timezone = data.get("timezone")
+    if "state_dir" in data:
+        cfg.state_dir = Path(data["state_dir"]).expanduser()
+    if "skills_dir" in data:
+        cfg.skills_dir = Path(data["skills_dir"]).expanduser()
+    cfg.gather_timeout = float(data.get("gather_timeout", cfg.gather_timeout))
+
+    problems += _secret_problems("accounts", accounts)
+
+    for category in CATEGORIES:
+        for name, options in data.get(category, {}).items():
+            where = f"{category}.{name}"
+            if not isinstance(options, dict):
+                problems.append(f"[{where}] must be a table")
+                continue
+            options = dict(options)
+            problems += _secret_problems(where, options)
+            ptype = options.pop("type", None)
+            if not ptype:
+                problems.append(f"[{where}] needs a 'type'")
+                continue
+            account: dict[str, Any] = {}
+            account_name = options.pop("account", None)
+            if account_name is not None:
+                if account_name not in accounts:
+                    problems.append(f"[{where}] uses unknown account {account_name!r}")
+                else:
+                    account = dict(accounts[account_name])
+            enabled = bool(options.pop("enabled", True))
+            cfg.providers.append(ProviderSpec(category, name, ptype, options, account, enabled))
+
+    names = {p.full_name for p in cfg.providers}
+    for name, spec in deliver.items():
+        to = list(spec.get("to", []))
+        file = list(spec.get("file", []))
+        for target in to:
+            provider, sep, dest = target.partition(":")
+            if not sep or not dest:
+                problems.append(
+                    f"[deliver.{name}] target {target!r} must be <provider>:<destination>"
+                )
+            elif provider not in names:
+                problems.append(f"[deliver.{name}] target {target!r} names unknown provider")
+        for store in file:
+            if store not in names or not store.startswith("store."):
+                problems.append(f"[deliver.{name}] file {store!r} is not a store provider")
+        cfg.deliver[name] = DeliverSpec(name, to, file)
+
+    if problems:
+        raise ConfigError(path, problems)
+    return cfg
+
+
+def load(path: Path | None = None) -> Config:
+    path = (path or default_path()).expanduser()
+    if not path.exists():
+        raise ConfigError(path, ["config file not found; create one with: jarvis init"])
+    load_dotenv(path.parent / ".env")
+    try:
+        data = tomllib.loads(path.read_text())
+    except tomllib.TOMLDecodeError as exc:
+        raise ConfigError(path, [f"invalid TOML: {exc}"]) from exc
+    return parse(data, path)

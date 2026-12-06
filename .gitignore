@@ -1,0 +1,17 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Run output (digests may contain mail content)
+runs/
+*.log
+
+.DS_Store
+.pytest_cache/
+.ruff_cache/

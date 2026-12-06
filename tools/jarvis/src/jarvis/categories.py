@@ -1,0 +1,159 @@
+"""Categories: the contracts every provider implements.
+
+A category fixes what Jarvis can ask of a provider. A provider type (imap, folder,
+command, ...) declares which categories it serves and implements the matching
+base classes below. To add a category: add a `Category` to CATEGORIES, a base class
+if it needs new operations, and a line in docs/providers.md.
+"""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from datetime import datetime, tzinfo
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, ClassVar
+
+from .secrets import resolve
+
+if TYPE_CHECKING:
+    from .config import Config, ProviderSpec
+    from .items import Item
+
+
+@dataclass(frozen=True)
+class Category:
+    name: str
+    input: bool  # feeds `gather`
+    sends: bool = False  # its providers may implement Sender (deliver targets)
+    stores: bool = False  # is Jarvis's memory
+
+
+CATEGORIES: dict[str, Category] = {
+    c.name: c
+    for c in (
+        Category("mail", input=True, sends=True),
+        Category("calendar", input=True),
+        Category("todo", input=True),
+        Category("notes", input=True),
+        Category("messenger", input=True, sends=True),
+        Category("store", input=False, stores=True),
+    )
+}
+INPUT_CATEGORIES = tuple(c.name for c in CATEGORIES.values() if c.input)
+
+
+class ProviderError(Exception):
+    """A provider failed in a way worth showing the agent (no secrets in the message)."""
+
+
+@dataclass
+class Context:
+    """What a provider may use from the running Jarvis."""
+
+    config: Config
+    tz: tzinfo
+    state_dir: Path
+
+    def now(self) -> datetime:
+        return datetime.now(self.tz)
+
+
+class Provider(ABC):
+    """Base for every provider type. One instance per config entry."""
+
+    type_name: ClassVar[str] = ""
+    categories: ClassVar[frozenset[str]] = frozenset()
+
+    def __init__(self, spec: ProviderSpec, ctx: Context):
+        self.spec = spec
+        self.ctx = ctx
+
+    @property
+    def name(self) -> str:
+        return self.spec.full_name
+
+    @property
+    def category(self) -> str:
+        return self.spec.category
+
+    def option(self, key: str, default: Any = None) -> Any:
+        """A provider option, falling back to the linked account."""
+        if key in self.spec.options:
+            return self.spec.options[key]
+        return self.spec.account.get(key, default)
+
+    def require(self, key: str) -> Any:
+        value = self.option(key)
+        if value in (None, ""):
+            raise ProviderError(f"{self.name}: missing option '{key}'")
+        return value
+
+    def secret(self, key: str) -> str:
+        """Resolve a secret option (a keychain:/env: reference)."""
+        return resolve(self.require(key))
+
+    def check(self) -> str:
+        """Cheap reachability test for `jarvis providers`. Raise on failure."""
+        return "ok"
+
+
+class Source(Provider):
+    """Input categories: mail, calendar, todo, notes, messenger."""
+
+    # Actions this provider supports, e.g. ("archive", "junk"). Gated by mode.
+    actions: ClassVar[tuple[str, ...]] = ()
+
+    @abstractmethod
+    def list(self, since: datetime, until: datetime) -> list[Item]:
+        """Items in the window. Mail: arrived in it. Events: overlap it. Tasks: open, due by `until` or undated."""
+
+    @abstractmethod
+    def read(self, item_id: str) -> dict[str, Any]:
+        """Full detail for one item."""
+
+    def act(self, action: str, ids: list[str]) -> list[dict[str, Any]]:
+        """Run an action on items. Return one result per id: {"id", "ok", "error"?}."""
+        raise ProviderError(f"{self.name} has no actions")
+
+
+class Sender(Provider):
+    """Categories that can deliver results (mail, messenger).
+
+    Destinations are names from the provider's `destinations` option. The agent
+    never supplies an address.
+    """
+
+    def destination(self, name: str) -> str:
+        destinations = self.option("destinations") or {}
+        if name not in destinations:
+            known = ", ".join(sorted(destinations)) or "none configured"
+            raise ProviderError(f"{self.name}: unknown destination '{name}' (known: {known})")
+        return destinations[name]
+
+    @abstractmethod
+    def send(self, destination: str, subject: str, body: str) -> dict[str, Any]:
+        """Send to a named destination."""
+
+
+class Store(Provider):
+    """Jarvis's memory: Markdown entries addressed by key (e.g. morning/latest)."""
+
+    @abstractmethod
+    def get(self, key: str) -> str | None: ...
+
+    @abstractmethod
+    def put(self, key: str, text: str) -> dict[str, Any]:
+        """Write an entry. Must keep the previous version: nothing is destroyed."""
+
+    @abstractmethod
+    def search(self, query: str, limit: int = 20) -> list[dict[str, Any]]: ...
+
+
+# Which base class a provider must implement to serve each category. Sending is
+# optional: a mail or messenger provider may be read-only, and `deliver` checks for
+# Sender when a delivery names it.
+REQUIRED_BASES: dict[str, tuple[type, ...]] = {
+    name: tuple(base for base, needed in ((Source, cat.input), (Store, cat.stores)) if needed)
+    for name, cat in CATEGORIES.items()
+}
