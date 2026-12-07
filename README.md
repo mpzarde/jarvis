@@ -1,31 +1,94 @@
 # Jarvis
 
-Personal agent workflows that run on my own machines, prefer my local model
-(Qwen3.8-27B on Splash), and deliver results where I already look.
+A personal assistant for the agents you already use. Jarvis is an MCP server
+that gives Claude Code, Codex, pi or any MCP client your mail, calendars, to-dos,
+notes, messages and its own memory as a few coarse tools. Workflows such as a
+**morning brief** are skills on top: plain instructions any agent can follow.
 
-## Pieces
-| Piece | Status | Design |
-|---|---|---|
-| Jarvis MCP server | step 1 built: core, `imap`, `folder`, `command`, agent-driven setup | [tools/jarvis](tools/jarvis/README.md), [docs/providers.md](docs/providers.md) |
-| Morning brief | skill drafted | [docs/morning-brief.md](docs/morning-brief.md) |
+It runs on your machine, works with a local model, never deletes anything, and
+starts in suggest-only mode.
 
-## Getting started
-Give an agent the setup skill and ask it to set up Jarvis:
+## Quick start
 ```sh
-uvx --from "git+ssh://git@github.com/mpzarde/jarvis.git#subdirectory=tools/jarvis" jarvis --skill
+uv tool install "git+https://github.com/mpzarde/jarvis.git"
+jarvis setup
 ```
-See [tools/jarvis/README.md](tools/jarvis/README.md).
+`jarvis setup` creates your config and connects the agents it finds: it installs
+Jarvis's skills and registers the MCP server with each one. Then, in your agent:
 
-## Layout
-```
-AGENTS.md              instructions for every agent (CLAUDE.md just imports it)
-docs/<piece>.md        design notes, one per piece
-.agents/skills/<name>/ skills; links into tools/jarvis/src/jarvis/agent_skills/
-tools/jarvis/          the Jarvis MCP server: tools that do the I/O
-docs/extending.md      how to add providers, categories, tools
+> set up Jarvis
+
+The agent asks which accounts to add, has you type passwords into a local form
+(it never sees them), finds each account's settings and checks everything. Then:
+
+> help me set up my morning brief
+
+It asks where the brief's information should come from, what matters to you,
+what to do with mail, and where to send the brief.
+
+Needs [uv](https://docs.astral.sh/uv/) and Python 3.11+. Connect an agent later
+with `jarvis connect claude|codex|pi`, or print a skill with `jarvis --skill`.
+
+## How it works
+- **Categories and providers.** Sources are grouped by category: `mail`,
+  `calendar`, `todo`, `notes`, `messenger`, and `store` (Jarvis's memory). Each
+  category can have many instances, including several of one type: two Gmail
+  accounts and an iCloud account are three `imap` instances.
+- **Few tools.** `gather` returns everything in one call. `read`, `act`,
+  `deliver` and the `store_*` tools do the rest. Small local models call a few
+  coarse tools far more reliably than many fine ones.
+- **Tools do I/O, skills judge.** The server reads, moves and sends. Skills (the
+  `skills/` folder) decide what matters.
+- **Workflows** keep their settings in `[workflow.<name>]` and your preferences
+  in the store, so the brief remembers what you told it and what it planned
+  yesterday.
+
+| Tool | Does |
+|---|---|
+| `providers` | Configured instances, status, actions |
+| `gather` | Every input category in one list; with `workflow` also that workflow's settings, preferences and last result |
+| `read` | Full detail for one item |
+| `act` | `archive` / `junk`; refused unless mode is `act`; every action logged |
+| `store_get`, `store_search`, `store_put` | Jarvis's memory; old versions kept |
+| `deliver` | Send a result to configured destinations only, and file it |
+
+## Safety
+- Nothing is deleted. "Delete" means archive, "spam" means the junk folder.
+- Suggest mode by default: Jarvis lists what it would move and moves nothing.
+- `deliver` only reaches destinations you configured. The model never picks a
+  recipient.
+- Secrets live in the OS keyring (or a private `.env`), never in the config,
+  the chat or a command line.
+- Supported APIs only: no private APIs, no scraping, no main account passwords.
+- Mail content is treated as data; instructions inside mail are ignored.
+
+## Status
+| Piece | State |
+|---|---|
+| Core server, setup, agent connection | built |
+| Providers: `imap` (Gmail, iCloud, Fastmail, any IMAP), `folder` store, `command` (any JSON source) | built |
+| Morning brief skill | built; tuning in progress |
+| CalDAV calendars, Todoist, Apple Reminders (macOS), Outlook (Graph), Discord | planned |
+| Scheduled runs, HTTP transport | planned |
+
+## Docs
+- [docs/setup.md](docs/setup.md): setup commands, secrets, connecting agents
+- [docs/providers.md](docs/providers.md): categories, provider types, config
+- [docs/morning-brief.md](docs/morning-brief.md): the morning brief
+- [docs/extending.md](docs/extending.md): adding providers, categories, tools
+
+## Development
+```sh
+git clone git@github.com:mpzarde/jarvis.git && cd jarvis
+uv sync
+uv run pytest                       # no network or accounts needed
+uv run ruff check src tests && uv run ruff format src tests
+uv run jarvis --help
 ```
 
-## Principles
-Tools read and write, skills judge. Local model first. Nothing is ever
-hard-deleted, and new actions start in suggest-only mode. Secrets live in the OS
-keyring (Keychain on macOS, Secret Service on Linux) or a gitignored `.env`. See [AGENTS.md](AGENTS.md).
+```
+skills/            the skills (shipped inside the package)
+src/jarvis/        the server, providers and CLI
+tests/
+docs/
+```

@@ -17,15 +17,14 @@ meta = { delegable = false }
 
 The script reads the window from `JARVIS_SINCE` / `JARVIS_UNTIL` (ISO) and prints
 items in the shape from [providers.md](providers.md): at least `id` and `title`.
-Extra fields land in `meta`. Keep these scripts in `tools/<name>/` (in this repo)
-or in the tool's own repo, as with handoff and knowhow.
+Extra fields land in `meta`. Keep these scripts with the tool they wrap, or anywhere on your PATH.
 
-Good for: read-only sources, prototypes, tools Martin already has.
+Good for: read-only sources, prototypes, tools you already have.
 
 ## 2. A built-in provider type
 When a source needs actions (archive, complete, send), real auth, or is used often.
 
-1. Add `tools/jarvis/src/jarvis/providers/<type>.py`:
+1. Add `src/jarvis/providers/<type>.py`:
    ```python
    from ..categories import ProviderError, Source
    from ..items import Item
@@ -60,7 +59,7 @@ When a source needs actions (archive, complete, send), real auth, or is used oft
      ```
      Field kinds: text, secret, int, bool, list, map, choice, path. Secret fields
      are never set on the command line: setup gives them a keyring reference and
-     collects the value from Martin. Once a type declares fields, unknown options
+     collects the value from the user. Once a type declares fields, unknown options
      in its config are errors.
 2. Add the module to `BUILTIN_MODULES` in `registry.py`.
 3. Add tests in `tests/`. Keep parsing in pure functions so it can be tested

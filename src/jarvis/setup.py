@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import getpass
 import os
-import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -109,6 +108,20 @@ def status(path: Path, check: bool = False) -> dict[str, Any]:
         next_steps.append("jarvis setup add store.local --type folder --preset local")
     if not cfg.deliver:
         next_steps.append("jarvis setup deliver morning --to mail.<name>:me --file store.local")
+    result["workflows"] = {
+        name: {
+            "sources": w.sources or ["all"],
+            "since": w.since,
+            "until": w.until,
+            "deliver": w.deliver,
+        }
+        for name, w in cfg.workflows.items()
+    }
+    if "morning" not in cfg.workflows:
+        next_steps.append(
+            "set up the morning brief: ask the user (see the morning skill), then "
+            "jarvis setup workflow morning --sources ... --deliver-to ..."
+        )
     if not check:
         next_steps.append("jarvis setup check")
     result["next"] = next_steps
@@ -269,6 +282,52 @@ def deliver(path: Path, name: str, to: list[str], file: list[str]) -> dict[str, 
     return {"delivery": name, "to": to, "file": file}
 
 
+def workflow(
+    path: Path,
+    name: str,
+    sources: list[str] | None,
+    since: str | None,
+    until: str | None,
+    deliver_to: list[str] | None,
+    file: list[str] | None,
+) -> dict[str, Any]:
+    """Create or update [workflow.<name>] and, with --deliver-to, its [deliver.<name>]."""
+    path = path.expanduser()
+    cf = ConfigFile(path)
+    values: dict[str, Any] = {}
+    if sources is not None:
+        values["sources"] = sources
+    if since:
+        values["since"] = since
+    if until:
+        values["until"] = until
+    if deliver_to is not None or file is not None:
+        current = load(path).deliver.get(name) if path.exists() else None
+        to = deliver_to if deliver_to is not None else (current.to if current else [])
+        stores = file if file is not None else (current.file if current else [])
+        if not stores:
+            stores = [p.full_name for p in load(path).providers if p.category == "store"][:1]
+        cf.set_delivery(name, to, stores)
+        values["deliver"] = name
+    cf.set_workflow(name, values)
+    try:
+        cf.save()
+    except ConfigError as exc:
+        raise SetupError(str(exc)) from None
+    spec = load(path).workflows[name]
+    return {
+        "workflow": name,
+        "sources": spec.sources or ["all"],
+        "since": spec.since,
+        "until": spec.until,
+        "deliver": spec.deliver,
+        "next": [
+            f"save the user's preferences with the store_put tool, key {name}/preferences",
+            f"try it: run the {name} workflow (gather with workflow={name!r})",
+        ],
+    }
+
+
 def set_mode(path: Path, mode: str) -> dict[str, Any]:
     cf = ConfigFile(path)
     cf.set_setting("mode", mode)
@@ -380,22 +439,40 @@ def check(path: Path, instance: str | None) -> dict[str, Any]:
     }
 
 
+def first_run(path: Path, yes: bool = False, ask=None) -> dict[str, Any]:
+    """`jarvis setup` with no arguments: create the config, connect detected agents."""
+    from . import agents
+
+    created = init(path)
+    found = agents.detect()
+    connected = []
+    skipped = []
+    for agent in found:
+        if yes or (ask is not None and ask(f"Connect Jarvis to {agent.label}?")):
+            connected.append(agents.connect(agent.name))
+        else:
+            skipped.append(agent.name)
+    return {
+        "config": created["config"],
+        "created": created["created"],
+        "agents_found": [a.name for a in found],
+        "connected": connected,
+        "skipped": skipped,
+    }
+
+
 def mcp(client: str | None) -> dict[str, Any]:
-    exe = shutil.which("jarvis") or sys.argv[0]
-    exe = str(Path(exe).absolute())  # keep the bin shim; it survives upgrades
-    configs = {
-        "claude": {
-            "run": ["claude", "mcp", "add", "--scope", "user", "jarvis", "--", exe, "serve"]
-        },
-        "codex": {
-            "file": "~/.codex/config.toml",
-            "toml": f'[mcp_servers.jarvis]\ncommand = "{exe}"\nargs = ["serve"]\n',
-        },
-        "pi": {
-            "file": "~/.config/mcp/mcp.json (read by pi's MCP support or pi-mcp-adapter)",
-            "json": {"mcpServers": {"jarvis": {"command": exe, "args": ["serve"]}}},
-        },
-        "generic": {"command": exe, "args": ["serve"], "transport": "stdio"},
+    """How to register the server with an agent by hand (`jarvis connect` does it for you)."""
+    from . import agents
+
+    command = agents.serve_command()
+    configs: dict[str, Any] = {
+        a.name: {"run": [*a.add, "--", *command], "skills_dir": a.skills_dir}
+        for a in agents.AGENTS.values()
+    }
+    configs["generic"] = {
+        "mcpServers": {"jarvis": {"command": command[0], "args": command[1:]}},
+        "transport": "stdio",
     }
     if client:
         if client not in configs:

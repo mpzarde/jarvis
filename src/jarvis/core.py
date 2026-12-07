@@ -19,6 +19,8 @@ from .categories import CATEGORIES, INPUT_CATEGORIES, Context, Provider, Sender,
 from .config import Config, ProviderSpec
 from .timeutil import window
 
+MAX_CONTEXT_CHARS = 12_000
+
 PAST = {"archive": "archived", "junk": "junked", "complete": "completed"}
 
 UNTRUSTED_NOTE = (
@@ -108,8 +110,15 @@ class Jarvis:
     # ----- reading ---------------------------------------------------------
 
     def gather(
-        self, since: str = "24h", until: str = "1d", categories: list[str] | None = None
+        self,
+        since: str | None = None,
+        until: str | None = None,
+        categories: list[str] | None = None,
+        workflow: str | None = None,
     ) -> dict[str, Any]:
+        spec = self.config.workflows.get(workflow) if workflow else None
+        since = since or (spec.since if spec else "24h")
+        until = until or (spec.until if spec else "1d")
         wanted = list(categories or INPUT_CATEGORIES)
         bad = [c for c in wanted if c not in INPUT_CATEGORIES]
         if bad:
@@ -119,11 +128,15 @@ class Jarvis:
         except ValueError as exc:
             raise JarvisError(str(exc)) from exc
 
-        sources = [p for c in wanted for p in self._by_category(c)]
+        def selected(name: str) -> bool:
+            category = name.split(".", 1)[0]
+            if category not in wanted:
+                return False
+            return not (spec and spec.sources) or category in spec.sources or name in spec.sources
+
+        sources = [p for c in wanted for p in self._by_category(c) if selected(p.name)]
         errors = [
-            {"provider": name, "error": err}
-            for name, err in self._broken.items()
-            if name.split(".", 1)[0] in wanted
+            {"provider": name, "error": err} for name, err in self._broken.items() if selected(name)
         ]
         items = []
         if sources:
@@ -140,13 +153,40 @@ class Jarvis:
                 except Exception as exc:
                     errors.append({"provider": source.name, "error": _describe(exc)})
         items.sort(key=lambda i: i.sort_key())
-        return {
+        result: dict[str, Any] = {
             "mode": self.config.mode,
             "window": {"since": start.isoformat(), "until": end.isoformat()},
             "note": UNTRUSTED_NOTE,
-            "items": [i.to_dict() for i in items],
-            "errors": errors,
         }
+        if workflow:
+            result["workflow"] = self._workflow_context(workflow)
+        result["items"] = [i.to_dict() for i in items]
+        result["errors"] = errors
+        return result
+
+    def _workflow_context(self, name: str) -> dict[str, Any]:
+        """Settings, the user's preferences and the last result of a workflow."""
+        spec = self.config.workflows.get(name)
+        context: dict[str, Any] = {"name": name, "configured": spec is not None}
+        if spec is None:
+            context["hint"] = (
+                f"[workflow.{name}] is not configured: ask the user how they want it set up "
+                "(see the workflow's skill), then save it with `jarvis setup workflow`."
+            )
+        else:
+            context.update(sources=spec.sources or ["all"], deliver=spec.deliver)
+        try:
+            store = self._store(None)
+        except JarvisError:
+            return context
+        for key, label in ((f"{name}/preferences", "preferences"), (f"{name}/latest", "previous")):
+            try:
+                text = store.get(key)
+            except Exception:
+                text = None
+            if text:
+                context[label] = text[:MAX_CONTEXT_CHARS]
+        return context
 
     def read(self, provider: str, item_id: str) -> dict[str, Any]:
         source: Source = self._get(provider, Source)

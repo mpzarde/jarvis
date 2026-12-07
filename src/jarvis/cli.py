@@ -1,9 +1,11 @@
 """jarvis: set up and run the Jarvis MCP server. Agents use the server's tools;
 this command is for setup, checks and debugging. Setup commands print JSON.
 
-    jarvis --skill [name]        print a skill for an agent (default: jarvis, the setup skill)
+    jarvis setup                 first run: create the config and connect your agents
+    jarvis connect [agent ...]   install the skills into an agent and register the server
+    jarvis --skill [name]        print a skill (default: jarvis, the setup skill)
     jarvis serve                 run the MCP server on stdio
-    jarvis setup ...             configure Jarvis (status, types, add, secret, discover, check, ...)
+    jarvis setup <action> ...    configure Jarvis (status, types, add, secret, workflow, ...)
     jarvis providers             check every provider (human-readable)
     jarvis call <tool> [JSON]    call one MCP tool by hand
 """
@@ -92,9 +94,68 @@ def cmd_call(args) -> int:
     return 1 if getattr(result, "is_error", False) else 0
 
 
+def _ask(question: str) -> bool:
+    answer = input(f"{question} [Y/n] ").strip().lower()
+    return answer in ("", "y", "yes")
+
+
+def _print_connect(result: dict) -> None:
+    mark = "ok" if result.get("ok") else "FAILED"
+    print(f"  {result.get('label', result['agent'])}: {mark}")
+    if result.get("error"):
+        print(f"    {result['error']}")
+    for skill in result.get("skills", []):
+        note = "linked" if skill.get("ok") else skill.get("error")
+        print(f"    skill {skill['skill']}: {note}")
+    mcp = result.get("mcp")
+    if mcp:
+        print(f"    mcp server: {mcp.get('status') or mcp.get('error')}")
+
+
+def cmd_first_run(args) -> int:
+    interactive = sys.stdin.isatty() and sys.stdout.isatty()
+    result = setup_mod.first_run(_path(args), yes=args.yes, ask=_ask if interactive else None)
+    state = "created" if result["created"] else "found"
+    print(f"Config: {result['config']} ({state})")
+    if not result["agents_found"]:
+        print("No supported agents found (claude, codex, pi). Install one, then: jarvis connect")
+    for item in result["connected"]:
+        _print_connect(item)
+    if result["skipped"]:
+        print(f"Not connected: {', '.join(result['skipped'])} (later: jarvis connect <agent>)")
+    print(
+        '\nNext, in your agent, say: "set up Jarvis" to add your accounts, or '
+        '"help me set up my morning brief".'
+    )
+    return 0 if all(c.get("ok") for c in result["connected"]) else 1
+
+
+def cmd_connect(args) -> int:
+    from . import agents
+
+    names = args.agents or (
+        [a.name for a in agents.detect()] if args.all or not args.agents else []
+    )
+    if not names:
+        print("No supported agents found (claude, codex, pi).", file=sys.stderr)
+        return 1
+    ok = True
+    for name in names:
+        try:
+            result = agents.connect(name, force=args.force)
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        _print_connect(result)
+        ok = ok and result["ok"]
+    return 0 if ok else 1
+
+
 def cmd_setup(args) -> int:
     path = _path(args)
     action = args.action
+    if action is None:
+        return cmd_first_run(args)
     if action == "status":
         result = setup_mod.status(path, check=args.check)
     elif action == "types":
@@ -119,6 +180,15 @@ def cmd_setup(args) -> int:
         result = setup_mod.deliver(path, args.name, args.to or [], args.file or [])
     elif action == "mode":
         result = setup_mod.set_mode(path, args.mode)
+    elif action == "workflow":
+        sources = (
+            [x.strip() for x in args.sources.split(",") if x.strip()]
+            if args.sources is not None
+            else None
+        )
+        result = setup_mod.workflow(
+            path, args.name, sources, args.since, args.until, args.deliver_to, args.file
+        )
     else:  # "mcp"; argparse rejects anything else
         result = setup_mod.mcp(args.client)
     _print(result)
@@ -129,8 +199,9 @@ def cmd_setup(args) -> int:
 
 
 def _setup_parser(sub) -> None:
-    p = sub.add_parser("setup", help="configure Jarvis (JSON output)")
-    ss = p.add_subparsers(dest="action", required=True)
+    p = sub.add_parser("setup", help="first run with no action; otherwise configure (JSON output)")
+    p.add_argument("--yes", action="store_true", help="first run: connect every agent found")
+    ss = p.add_subparsers(dest="action")
 
     s = ss.add_parser("status", help="what is configured and what to do next")
     s.add_argument("--check", action="store_true", help="also contact every provider")
@@ -166,6 +237,13 @@ def _setup_parser(sub) -> None:
     s.add_argument("name")
     s.add_argument("--to", action="append", metavar="PROVIDER:DEST")
     s.add_argument("--file", action="append", metavar="STORE")
+    s = ss.add_parser("workflow", help="settings for a workflow, e.g. morning")
+    s.add_argument("name")
+    s.add_argument("--sources", help="comma-separated categories or instances; empty = all")
+    s.add_argument("--since", help="window start, e.g. 24h")
+    s.add_argument("--until", help="window end, e.g. today")
+    s.add_argument("--deliver-to", action="append", metavar="INSTANCE:DEST")
+    s.add_argument("--file", action="append", metavar="STORE")
     s = ss.add_parser("mode", help="suggest (nothing moves) or act")
     s.add_argument("mode", choices=config_mod.MODES)
     s = ss.add_parser("mcp", help="how to connect an agent to the server")
@@ -194,6 +272,11 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("providers", help="list and check providers")
     p.add_argument("--no-check", action="store_true", help="don't contact providers")
     p.set_defaults(fn=cmd_providers)
+    p = sub.add_parser("connect", help="install skills into agents and register the server")
+    p.add_argument("agents", nargs="*", help="claude, codex, pi (default: every one found)")
+    p.add_argument("--all", action="store_true", help="every supported agent found")
+    p.add_argument("--force", action="store_true", help="move a same-named foreign skill aside")
+    p.set_defaults(fn=cmd_connect)
     p = sub.add_parser("call", help="call one MCP tool by hand")
     p.add_argument("tool")
     p.add_argument("arguments", nargs="?", help="JSON object of arguments")

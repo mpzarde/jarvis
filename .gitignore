@@ -15,3 +15,8 @@ runs/
 .DS_Store
 .pytest_cache/
 .ruff_cache/
+
+# Personal, machine-specific notes
+AGENTS.local.md
+local/
+dist/

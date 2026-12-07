@@ -53,6 +53,17 @@ class DeliverSpec:
 
 
 @dataclass
+class WorkflowSpec:
+    """Settings for a workflow such as the morning brief ([workflow.<name>])."""
+
+    name: str
+    sources: list[str]  # categories ("mail") or instances ("mail.gmail"); empty = all inputs
+    since: str = "24h"
+    until: str = "today"
+    deliver: str | None = None
+
+
+@dataclass
 class Config:
     path: Path
     mode: str = "suggest"
@@ -62,6 +73,7 @@ class Config:
     gather_timeout: float = 90.0
     providers: list[ProviderSpec] = field(default_factory=list)
     deliver: dict[str, DeliverSpec] = field(default_factory=dict)
+    workflows: dict[str, WorkflowSpec] = field(default_factory=dict)
 
 
 def default_path() -> Path:
@@ -88,7 +100,7 @@ def parse(data: dict[str, Any], path: Path) -> Config:
     accounts = data.get("accounts", {})
     deliver = data.get("deliver", {})
     for key, value in data.items():
-        if key in SETTINGS or key in ("accounts", "deliver"):
+        if key in SETTINGS or key in ("accounts", "deliver", "workflow"):
             continue
         if key in CATEGORIES:
             continue
@@ -146,6 +158,26 @@ def parse(data: dict[str, Any], path: Path) -> Config:
             if store not in names or not store.startswith("store."):
                 problems.append(f"[deliver.{name}] file {store!r} is not a store provider")
         cfg.deliver[name] = DeliverSpec(name, to, file)
+
+    for name, spec in data.get("workflow", {}).items():
+        where = f"[workflow.{name}]"
+        sources = list(spec.get("sources", []))
+        for source in sources:
+            if source not in CATEGORIES and source not in names:
+                problems.append(f"{where} source {source!r} is not a category or an instance")
+        deliver_name = spec.get("deliver")
+        if deliver_name and deliver_name not in cfg.deliver:
+            problems.append(f"{where} deliver {deliver_name!r} is not a [deliver.*] entry")
+        unknown = set(spec) - {"sources", "since", "until", "deliver", "schedule"}
+        if unknown:
+            problems.append(f"{where} unknown keys {sorted(unknown)}")
+        cfg.workflows[name] = WorkflowSpec(
+            name,
+            sources,
+            spec.get("since", "24h"),
+            spec.get("until", "today"),
+            deliver_name,
+        )
 
     if problems:
         raise ConfigError(path, problems)

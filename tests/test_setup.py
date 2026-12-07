@@ -160,8 +160,42 @@ def test_secret_form_end_to_end(cfg, monkeypatch):
 
 def test_mcp_snippets():
     out = s.mcp(None)
+    assert out["claude"]["run"][:4] == ["claude", "mcp", "add", "--scope"]
     assert out["claude"]["run"][-1] == "serve"
-    assert "mcpServers" in out["pi"]["json"]
+    assert out["pi"]["skills_dir"] == "~/.agents/skills"
+    assert "jarvis" in out["generic"]["mcpServers"]
+
+
+def test_workflow_settings_and_delivery(cfg):
+    s.add(cfg, "mail.g", "imap", "gmail", {"user": "a@x", "destinations.me": "a@x"})
+    r = s.workflow(cfg, "morning", ["mail", "calendar"], "24h", "today", ["mail.g:me"], None)
+    assert r["deliver"] == "morning" and r["sources"] == ["mail", "calendar"]
+    d = data(cfg)
+    assert d["workflow"]["morning"]["sources"] == ["mail", "calendar"]
+    assert d["deliver"]["morning"] == {"to": ["mail.g:me"], "file": ["store.local"]}
+    s.workflow(cfg, "morning", None, "72h", None, None, None)  # partial update keeps the rest
+    d = data(cfg)
+    assert d["workflow"]["morning"]["since"] == "72h"
+    assert d["workflow"]["morning"]["sources"] == ["mail", "calendar"]
+    assert "morning" in s.status(cfg)["workflows"]
+
+
+def test_workflow_rejects_unknown_source(cfg):
+    with pytest.raises(s.SetupError, match="not a category or an instance"):
+        s.workflow(cfg, "morning", ["mail.nope"], None, None, None, None)
+
+
+def test_first_run_connects_only_what_user_accepts(tmp_path, monkeypatch):
+    from jarvis import agents
+
+    fake = [agents.AGENTS["claude"], agents.AGENTS["pi"]]
+    monkeypatch.setattr(agents, "detect", lambda: fake)
+    calls = []
+    monkeypatch.setattr(
+        agents, "connect", lambda name: calls.append(name) or {"agent": name, "ok": True}
+    )
+    r = s.first_run(tmp_path / "c.toml", ask=lambda q: "Claude" in q)
+    assert r["created"] and calls == ["claude"] and r["skipped"] == ["pi"]
 
 
 def test_cli_skill(capsys):

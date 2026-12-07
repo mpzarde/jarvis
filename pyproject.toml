@@ -1,7 +1,7 @@
 [project]
 name = "jarvis"
 version = "0.1.0"
-description = "Jarvis MCP server: Martin's mail, calendar, to-dos and memory as a few coarse tools"
+description = "A personal assistant MCP server: your mail, calendars, to-dos and memory as a few coarse tools for any agent"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
@@ -27,6 +27,13 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/jarvis"]
+
+# The skills live at the repo root (skills/) and ship inside the package.
+[tool.hatch.build.targets.wheel.force-include]
+"skills" = "jarvis/_skills"
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "skills", "tests", "README.md", "docs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

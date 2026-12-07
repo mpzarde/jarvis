@@ -1,5 +1,6 @@
-"""Skills bundled in jarvis/agent_skills/<name>/SKILL.md (the repo's .agents/skills
-links here). Offered as MCP prompts and printed by `jarvis --skill`."""
+"""Skills from the repo's skills/<name>/SKILL.md, shipped in the package as
+jarvis/_skills. Offered as MCP prompts, printed by `jarvis --skill`, and linked
+into agents by `jarvis connect`."""
 
 from __future__ import annotations
 
@@ -14,7 +15,15 @@ class Skill:
     body: str
 
 
-BUNDLED = Path(__file__).parent / "agent_skills"
+def _bundled() -> Path:
+    """Installed: jarvis/_skills inside the package. Source checkout: <repo>/skills."""
+    for candidate in (Path(__file__).parent / "_skills", Path(__file__).parents[2] / "skills"):
+        if candidate.is_dir():
+            return candidate
+    return Path(__file__).parent / "_skills"
+
+
+BUNDLED = _bundled()
 
 
 def find_dir(configured: Path | None) -> Path | None:

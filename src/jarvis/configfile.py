@@ -93,6 +93,20 @@ class ConfigFile:
         table.add("file", _item(file))
         self.doc["deliver"][name] = table
 
+    def set_workflow(self, name: str, values: dict[str, Any]) -> None:
+        if "workflow" not in self.doc:
+            self.doc.add("workflow", tomlkit.table(is_super_table=True))
+        section = self.doc["workflow"]
+        table = section.get(name)
+        if table is None:
+            table = tomlkit.table()
+            section[name] = table
+        for key, value in values.items():
+            if value is None:
+                table.pop(key, None)
+            else:
+                table[key] = _item(value)
+
     # ----- writing ----------------------------------------------------------
 
     def text(self) -> str:

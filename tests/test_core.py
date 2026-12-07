@@ -108,3 +108,34 @@ def test_read_wraps_detail(jarvis):
 def test_store_roundtrip_and_search(jarvis):
     jarvis.store_put("notes/plan", "call the bank\n")
     assert jarvis.store_search("BANK")["matches"][0]["key"] == "notes/plan"
+
+
+WORKFLOW = """
+[workflow.morning]
+sources = ["calendar"]
+since = "48h"
+deliver = "morning"
+"""
+
+
+def test_gather_with_workflow_applies_sources_and_context(tmp_path):
+    jarvis = Jarvis(make_config(tmp_path, BASE + WORKFLOW))
+    jarvis.store_put("morning/preferences", "Boss is always important")
+    jarvis.store_put("morning/latest", "# yesterday\n- call bank")
+    result = jarvis.gather(workflow="morning")
+    assert [i["category"] for i in result["items"]] == ["calendar"]
+    wf = result["workflow"]
+    assert wf["configured"] and wf["sources"] == ["calendar"] and wf["deliver"] == "morning"
+    assert wf["preferences"] == "Boss is always important"
+    assert "call bank" in wf["previous"]
+
+
+def test_gather_with_unconfigured_workflow_hints_setup(jarvis):
+    wf = jarvis.gather(workflow="morning")["workflow"]
+    assert wf["configured"] is False and "jarvis setup workflow" in wf["hint"]
+
+
+def test_workflow_sources_can_name_instances(tmp_path):
+    cfg = BASE + '\n[workflow.morning]\nsources = ["mail.home"]\n'
+    items = Jarvis(make_config(tmp_path, cfg)).gather(workflow="morning")["items"]
+    assert {i["provider"] for i in items} == {"mail.home"}

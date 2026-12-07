@@ -1,7 +1,8 @@
 # Morning brief
 
-Every weekday morning an agent reads Martin's mail, calendars, to-dos and open
-handoffs, cleans up the inbox, and emails him a plan for the day.
+Every weekday morning an agent reads your mail, calendars, to-dos and open
+work, cleans up the inbox, and sends you a plan for the day. Set it up by asking
+your agent "help me set up my morning brief" (the `morning` skill).
 
 ## What it does
 1. **Triage mail** across Gmail, iCloud and later Outlook.
@@ -17,45 +18,66 @@ handoffs, cleans up the inbox, and emails him a plan for the day.
    (local folder, later knowhow) so the next run can see what was planned and what
    is still open.
 
+## Setting it up
+Ask your agent "help me set up my morning brief". The `morning` skill interviews
+you and saves two things:
+- **Settings** in `[workflow.morning]`: which sources feed it (categories such
+  as `mail`, or instances such as `mail.work`), the time window, and the delivery.
+  ```toml
+  [workflow.morning]
+  sources = ["mail", "calendar", "todo"]
+  since = "24h"
+  until = "today"
+  deliver = "morning"
+
+  [deliver.morning]
+  to = ["mail.personal:me"]
+  file = ["store.local"]
+  ```
+- **Preferences** in the store under `morning/preferences`, in your own words:
+  who is always important, what is noise, what must never be missed, archive and
+  junk rules, and what you're happy to delegate.
+
+Each run calls `gather(workflow="morning")`, which returns the items plus those
+settings, your preferences and yesterday's brief.
+
 ## Safety
 - "Delete" = archive. "Spam" = move to the provider's junk folder. Never hard-delete.
-- `MORNING_MODE=suggest` (the default for the first one or two weeks): no mail is
-  moved. The digest lists what it *would* have archived or junked so Martin can
-  check its judgment. Switch to `act` once it is trustworthy.
-- Every message it moves gets a `jarvis` label or flag, so its actions can be found
-  and undone.
+- Suggest mode (the default): no mail is moved. The digest lists what it *would*
+  have archived or junked so you can check its judgment. Switch with
+  `jarvis setup mode act` once it is trustworthy.
+- Every message it moves gets a `jarvis` label or flag, and every action is logged
+  to `~/.local/share/jarvis/actions.jsonl`, so it can be found and undone.
 
 ## Folder mapping
 | Provider | Archive | Junk |
 |---|---|---|
-| Gmail | remove from Inbox (All Mail) | `[Gmail]/Spam` |
+| Gmail | `[Gmail]/All Mail` (removes the Inbox label) | `[Gmail]/Spam` |
 | iCloud | `Archive` | `Junk` |
-| Outlook | `Archive` | `Junk Email` |
+| Fastmail | `Archive` | `Spam` |
+| Outlook (planned) | `Archive` | `Junk Email` |
 
-## Sources and outputs
-Read through the Jarvis MCP server's tools, by category. See [providers.md](providers.md).
-- **mail:** Gmail and iCloud (IMAP), Outlook later (Graph). Invites count as events.
-- **calendar:** iCloud (CalDAV). Outlook (work) through Graph or an ICS link, depending on work policy.
-- **todo:** text files in a folder, Todoist, Apple Reminders (Mac only), handoff notes.
-  Any mix can be on at once.
-- **notes, messenger:** optional inputs, later.
-- **Output:** The `deliver` tool sends to mail and/or Discord and files the
-  brief in the store, which the next run reads first.
-- Everything runs on macOS and Linux. Mac-only sources are optional.
+IMAP folders are found automatically by `jarvis setup discover`.
 
-## Build order
-1. The Jarvis MCP server core (config, accounts, category contracts, the
-   `gather`, `read`, `act`, `store`, `deliver` tools, admin CLI), the `imap` provider for Gmail and iCloud, and the `folder` store.
-2. The `morning` skill in suggest mode.
-3. Run it by hand in pi against Splash and tune the skill until the digest is useful.
-4. `caldav` (iCloud calendars), `command` (handoffs, knowhow), `discord` (messenger).
-5. launchd schedule on the Mac mini, then switch to `act`.
-6. Outlook (work) calendar and mail through `graph`, or `ics` for the calendar.
-7. HTTP transport so agents on other machines can reach the server on the Mac mini.
+## Sources
+See [providers.md](providers.md).
+- **mail:** any IMAP account (Gmail, iCloud, Fastmail, ...). Outlook through
+  Microsoft Graph is planned. Calendar invites in mail count as events.
+- **calendar:** CalDAV (iCloud and others) and Outlook through Graph or a
+  published ICS link are planned.
+- **todo:** any JSON-printing tool through `command` today; text files, Todoist
+  and Apple Reminders (macOS only) are planned.
+- **notes, messenger:** planned.
 
-## Open questions
-- Does the work tenant allow user consent for a Graph app (Calendars.Read)? Is
-  calendar publishing (ICS) allowed?
-- Where is the to-do folder, and is Todoist being restored?
-- Python for the tools? (assumed)
-- Digest address, and are Gmail/iCloud app passwords set up?
+## Running it every morning
+Planned: `jarvis setup schedule morning` will install a launchd (macOS) or
+systemd (Linux) timer that runs the brief with your agent of choice, for example
+pi against a local model. Until then, ask your agent to "run my morning brief".
+
+## Roadmap
+1. Tune the morning skill against a local model in suggest mode.
+2. `caldav` calendars, to-do providers (`folder` text files, `todoist`,
+   `eventkit`), `discord` messenger.
+3. Scheduled runs, then act mode.
+4. Outlook (Microsoft Graph).
+5. HTTP transport so agents on other machines can use one Jarvis server.

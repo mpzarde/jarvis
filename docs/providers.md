@@ -76,7 +76,7 @@ calendars = ["*"]
 [calendar.work]
 type = "graph"                               # or: type = "ics", url = "keychain:jarvis/work-ics"
 account = "work"
-enabled = false                              # until work policy is checked
+enabled = false                              # until the tenant allows the app
 
 [todo.files]
 type = "folder"
@@ -119,7 +119,7 @@ file = ["store.local"]
 
 Nobody edits this file by hand: `jarvis setup` writes it from each type's setup
 contract (fields, presets, discovery), driven by an agent with the `jarvis` skill.
-See [tools/jarvis/README.md](../tools/jarvis/README.md). `[accounts]` is optional:
+See [setup.md](setup.md). `[accounts]` is optional:
 setup writes logins inline per instance.
 
 Config lives in `~/.config/jarvis/config.toml`, outside the repo. The repo has
@@ -147,17 +147,16 @@ tools. It doesn't get one tool per provider:
   repo still gets the judgment along with the tools.
 - **Transports.**
   - stdio, for an agent on the same machine.
-  - Streamable HTTP, served from the Mac mini, for agents on other machines. This
-    is also how agents off the Mac get Apple Reminders: the `eventkit` provider
-    runs inside the server on the Mac. HTTP requires a bearer token (from the
+  - Streamable HTTP (planned), served from one machine for agents on others. This
+    is also how agents off a Mac could get Apple Reminders: the `eventkit`
+    provider runs inside the server on the Mac. HTTP requires a bearer token (from the
     keyring) and listens only on the LAN or Tailscale, never the open internet.
 - **pi** uses MCP through its built-in support (pi 0.99+) or `pi-mcp-adapter`.
-  The adapter hides servers behind a single proxy tool. Check that Qwen 27B calls
-  Jarvis tools reliably that way, and prefer exposing them directly if not.
-- **Admin CLI.** A small `jarvis` command for humans and launchd, not for agents:
-  `jarvis serve [--http]`, `jarvis login <account>` (OAuth device code, storing
-  passwords in the keyring), `jarvis providers` (health check), and
-  `jarvis call <tool> '<json>'` for debugging a tool without an agent.
+  The adapter hides servers behind a single proxy tool. Check that small local
+  models still call Jarvis tools reliably that way; prefer exposing them directly.
+- **CLI.** `jarvis setup` and `jarvis connect` (see [setup.md](setup.md)),
+  `jarvis serve`, `jarvis providers` (health check), and
+  `jarvis call <tool> '<json>'` for running a tool without an agent.
 
 Providers are addressed as `category.name`, for example `mail.gmail`.
 `gather` doesn't fail when one provider fails: it returns everything else plus an
@@ -206,9 +205,9 @@ How to add a type, a category or a command provider: [extending.md](extending.md
 Built so far: `imap`, `folder` (store), `command`.
 
 ## Open decisions
-### Outlook (work)
-Work policy blocks adding the account to Calendar.app, so this goes through the
-web. In order of preference:
+### Outlook and work accounts
+Work accounts often can't be added to a desktop calendar app, so Outlook goes
+through the web. In order of preference:
 1. `graph` with OAuth device-code login. This needs the work tenant to let users
    consent to an app with `Calendars.Read`. Many tenants require admin approval.
 2. `ics`, if Outlook on the web allows publishing the calendar. Read-only, may be
@@ -240,6 +239,6 @@ merges duplicates (the same task in two places) when it builds the brief.
   Jarvis uses no private APIs.
 
 ### Messenger privacy
-Discord messages are not end-to-end encrypted. A digest sent there leaves Martin's
+Discord messages are not end-to-end encrypted. A digest sent there leaves your
 machines, the same as one sent by email. Keep the messenger version short, or link
 to the stored copy.
