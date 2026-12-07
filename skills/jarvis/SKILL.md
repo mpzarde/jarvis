@@ -131,9 +131,12 @@ and can't attach or forward files. Replies are drafts unless the user turned on
 sending for that account (`jarvis setup set mail.<name> replies=send_known`),
 Jarvis is in act mode, and they've written to that person before.
 
-## Using the tools from a shell
-Agents normally call Jarvis's MCP tools directly. If they are not available,
-run them from a shell without quoting JSON:
+## Using the tools from a shell (last resort)
+Day to day, call Jarvis's tools directly: `gather`, `read`, `act`,
+`draft_reply`, `add_todo`, `store_*`, `deliver` (in some agents named
+`mcp__jarvis__gather` and so on). For "check my email" follow the `mail-check`
+skill. Only if those tools are missing from your tool list, run them from a
+shell without quoting JSON:
 ```bash
 jarvis call gather workflow=morning
 jarvis call store_put key=morning/preferences text=@/tmp/prefs.md

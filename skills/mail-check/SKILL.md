@@ -1,6 +1,6 @@
 ---
 name: mail-check
-description: Set up or run a regular mail check with Jarvis, e.g. every 15 minutes or at 10:00, 14:00 and 18:00. Sorts new mail by the user's rules, tidies it in act mode, and sends a short notification only when something important arrives. Use when the user asks to check their mail regularly, be alerted about important mail, or change such a check.
+description: Check the user's mail with Jarvis, now ("check my email") or on a schedule (every 15 minutes, at 10:00, 14:00 and 18:00). Sorts new mail by the user's rules, tidies it in act mode, and on a schedule notifies only when something important arrives. Use when the user asks to check their email, to check it regularly, to be alerted about important mail, or to change such a check.
 ---
 
 # Mail check
@@ -11,7 +11,19 @@ works with the Jarvis MCP server (`gather`, `read`, `act`, `add_todo`,
 `store_get`, `store_put`, `deliver`). If those tools are missing, use the
 `jarvis` skill first.
 
-## Setting it up
+## Checking mail now
+When the user asks "check my email" in a conversation, use Jarvis's tools
+directly (`gather`, `read`, ...), not shell commands.
+1. Call `gather` with `workflow: "mail-check"`. If `workflow.configured` is
+   false, call `gather` with `categories: ["mail"]` and `since: "24h"` instead.
+   With nothing new, say so and offer to look further back (`since: "3d"`).
+2. Sort and summarize as in "Running a check" below, using
+   `workflow.shared_preferences.mail` if present: important mail first (sender,
+   what they want, any deadline), then a one-line count of the rest.
+3. Don't move anything unless the user asks. Offer next steps: read a message,
+   draft a reply, add a to-do.
+
+## Setting up a regular check
 Ask one thing at a time and offer defaults.
 
 1. **Which mail.** `jarvis setup status` lists the mail instances. Default: all.

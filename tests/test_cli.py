@@ -22,6 +22,8 @@ def test_parse_call_args(tmp_path):
         "x": "a:=b",
     }
     assert parse_call_args(['{"a": 1}', "b=2"]) == {"a": 1, "b": "2"}
+    # the shell ate the quotes: categories:=\["mail"\] arrives as [mail]
+    assert parse_call_args(["categories:=[mail, calendar]"]) == {"categories": ["mail", "calendar"]}
     assert parse_call_args(["-"], io.StringIO('{"workflow": "morning"}')) == {"workflow": "morning"}
 
 

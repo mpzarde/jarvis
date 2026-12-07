@@ -72,6 +72,17 @@ def cmd_providers(args) -> int:
     return 1 if any(r["status"] in ("broken", "unreachable") for r in rows) else 0
 
 
+def _json_value(raw: str):
+    """JSON, or a bracketed list whose quotes the shell ate: [mail,calendar] → ["mail", "calendar"]."""
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        text = raw.strip()
+        if text.startswith("[") and text.endswith("]") and '"' not in text:
+            return [part.strip() for part in text[1:-1].split(",") if part.strip()]
+        raise
+
+
 def parse_call_args(items: list[str], stdin=None) -> dict:
     """Tool arguments without shell-quoting JSON.
 
@@ -97,7 +108,7 @@ def parse_call_args(items: list[str], stdin=None) -> dict:
             key, _, raw = item.partition(":=")
             if raw.startswith("@"):
                 raw = Path(raw[1:]).expanduser().read_text()
-            arguments[key] = json.loads(raw)
+            arguments[key] = _json_value(raw)
         elif "=" in item:
             key, _, value = item.partition("=")
             if value.startswith("@"):
