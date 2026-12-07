@@ -27,6 +27,7 @@ class Category:
     name: str
     input: bool  # feeds `gather`
     sends: bool = False  # its providers may implement Sender (deliver targets)
+    creates: bool = False  # its providers may implement Creator (add_todo)
     stores: bool = False  # is Jarvis's memory
 
 
@@ -35,7 +36,7 @@ CATEGORIES: dict[str, Category] = {
     for c in (
         Category("mail", input=True, sends=True),
         Category("calendar", input=True),
-        Category("todo", input=True),
+        Category("todo", input=True, creates=True),
         Category("notes", input=True),
         Category("messenger", input=True, sends=True),
         Category("store", input=False, stores=True),
@@ -146,6 +147,21 @@ class Sender(Provider):
     @abstractmethod
     def send(self, destination: str, subject: str, body: str) -> dict[str, Any]:
         """Send to a named destination."""
+
+
+class Creator(Provider):
+    """Categories that can take new items (todo). Optional, like Sender.
+
+    Adding is additive and never destroys anything, so it is not gated by mode.
+    Implementations must not create a duplicate: when an open item with the same
+    `source` (or, without one, the same title) exists, return it instead.
+    """
+
+    @abstractmethod
+    def add(
+        self, title: str, due: str | None, notes: str | None, source: str | None
+    ) -> dict[str, Any]:
+        """Add an item. Return {"id", "created": bool, ...}."""
 
 
 class Store(Provider):

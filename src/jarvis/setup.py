@@ -18,6 +18,7 @@ from .categories import CATEGORIES, INPUT_CATEGORIES
 from .config import ConfigError, load
 from .configfile import ConfigFile
 from .core import Jarvis
+from .items import COMMAND_OUTPUT, ITEM_FORMAT
 
 
 class SetupError(Exception):
@@ -50,7 +51,11 @@ def types(category: str | None = None) -> dict[str, Any]:
         for _, cls in sorted(registry.all_types().items())
         if category is None or category in cls.categories
     ]
-    return {"categories": list(CATEGORIES), "types": out}
+    return {
+        "categories": list(CATEGORIES),
+        "types": out,
+        "item_format": {"fields": ITEM_FORMAT, "command_output": COMMAND_OUTPUT},
+    }
 
 
 def status(path: Path, check: bool = False) -> dict[str, Any]:

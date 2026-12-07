@@ -15,7 +15,16 @@ from typing import Any
 from zoneinfo import ZoneInfo
 
 from . import contract, registry
-from .categories import CATEGORIES, INPUT_CATEGORIES, Context, Provider, Sender, Source, Store
+from .categories import (
+    CATEGORIES,
+    INPUT_CATEGORIES,
+    Context,
+    Creator,
+    Provider,
+    Sender,
+    Source,
+    Store,
+)
 from .config import Config, ProviderSpec
 from .timeutil import window
 
@@ -226,6 +235,34 @@ class Jarvis:
         record = {"at": self.ctx.now().isoformat(), **record}
         with (self.ctx.state_dir / "actions.jsonl").open("a") as fh:
             fh.write(json.dumps(record) + "\n")
+
+    # ----- adding ----------------------------------------------------------
+
+    def add_todo(
+        self,
+        title: str,
+        due: str | None = None,
+        notes: str | None = None,
+        source: str | None = None,
+        provider: str | None = None,
+    ) -> dict[str, Any]:
+        """Add a to-do. Additive and de-duplicated, so allowed in suggest mode too."""
+        if provider:
+            target: Creator = self._get(provider, Creator)
+        else:
+            creators = [p for p in self._by_category("todo") if isinstance(p, Creator)]
+            if not creators:
+                raise JarvisError(
+                    "no to-do list that can take new items is configured "
+                    "(add one with: jarvis setup add todo.<name> --type todofile)"
+                )
+            target = creators[0]
+        try:
+            result = target.add(title, due, notes, source)
+        except Exception as exc:
+            raise JarvisError(f"{target.name}: {_describe(exc)}") from exc
+        self._log({"op": "add_todo", "provider": target.name, "title": title, **result})
+        return {"provider": target.name, **result}
 
     # ----- memory ----------------------------------------------------------
 

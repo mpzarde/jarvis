@@ -6,8 +6,9 @@ description: Set up or run the user's morning brief with Jarvis. Triages mail, l
 # Morning brief
 
 This skill works with the Jarvis MCP server (tools: `gather`, `read`, `act`,
-`store_get`, `store_put`, `deliver`). If those tools are missing, Jarvis isn't
-connected: use the `jarvis` skill first.
+`add_todo`, `store_get`, `store_put`, `deliver`). If those tools are missing,
+Jarvis isn't connected: use the `jarvis` skill first. (As a last resort, every
+tool can be run from a shell: `jarvis call <tool> key=value key=@file ...`.)
 
 ## Setting up the brief
 Do this when the user asks to set up or change the brief, or when
@@ -28,14 +29,19 @@ short.
    - What is noise: newsletters, receipts and notifications they never read.
    - Which deadlines or kinds of mail must never be missed (bills, medical,
      travel, security alerts).
-4. **What to do with mail.** Explain that Jarvis starts in suggest mode: it only
+4. **To-dos.** Ask whether mail that needs action but isn't due today should
+   become a to-do. If so, there must be a to-do list that can take new items
+   (`jarvis setup status` shows one of type `todofile`). If there isn't, offer
+   `jarvis setup add todo.list --type todofile --preset markdown` (a `~/todo.md`
+   file, easy to edit) or `--preset json`.
+5. **What to do with mail.** Explain that Jarvis starts in suggest mode: it only
    lists what it would archive or junk. Ask what should be archived or junked
    once it acts for real. Switching to act is a separate decision for later
    (`jarvis setup mode act`).
-5. **Delegation.** Ask what kinds of work they are happy to hand to agents, and
+6. **Delegation.** Ask what kinds of work they are happy to hand to agents, and
    which agent they hand work to. The brief suggests two or three
    such items each day, with a ready-to-paste prompt.
-6. **Where the brief goes.** Email to themselves, a messenger, or only the store.
+7. **Where the brief goes.** Email to themselves, a messenger, or only the store.
    The destination must be a named destination of a configured instance (e.g.
    `mail.gmail:me`). Add one with
    `jarvis setup set <instance> destinations.me=<address>` if needed.
@@ -47,7 +53,7 @@ jarvis setup workflow morning --sources mail,calendar,todo --since 24h --until t
 `--sources` takes categories (`mail`) or instances (`mail.gmail`). Judgment goes
 in the store as Markdown, in the user's own words: call `store_put` with key
 `morning/preferences`. Use sections such as *Always important*, *Noise*,
-*Never miss*, *Archive/junk rules*, *Delegation*.
+*Never miss*, *Archive/junk rules*, *To-dos*, *Delegation*.
 
 Finish by offering to run the brief once now.
 
@@ -64,20 +70,25 @@ Finish by offering to run the brief once now.
    When unsure between archive and important, choose important.
 3. For each important message, call `read` and write: sender, what they want,
    any deadline, and one suggested next step.
-4. Build today's must-dos from:
+4. If the preferences say so, call `add_todo` for important mail that needs
+   action but not today: a one-line title, the due date if there is one, short
+   notes, and `source: "<provider>:<id>"` (e.g. `mail.personal:1000.42`).
+   It never adds a duplicate, so it is safe every run.
+   List what was added under "Added to your to-dos".
+5. Build today's must-dos from:
    - `calendar` items today, plus invites found in messages (`meta.invite`)
    - `todo` items due today or overdue, and flagged ones
    - deadlines found in important mail and messages
    - anything still open from the `previous` brief
    Order them by time. Put items with no time at the end.
-5. Pick two or three items an agent could do (prefer `meta.delegable` and the
+6. Pick two or three items an agent could do (prefer `meta.delegable` and the
    kinds of work named in the preferences). Write a ready-to-paste prompt for
    each.
-6. If `mode` is `act`, call `act` to archive or junk the sorted mail. If it is
+7. If `mode` is `act`, call `act` to archive or junk the sorted mail. If it is
    `suggest`, move nothing and list them under "Would have archived" and "Would
    have junked".
-7. Write the digest in Markdown in this order: Today's must-dos, Important mail,
-   Delegate to agents, Cleanup. Call `deliver` with name `morning`, subject
+8. Write the digest in Markdown in this order: Today's must-dos, Important mail,
+   Added to your to-dos, Delegate to agents, Cleanup. Call `deliver` with name `morning`, subject
    `Morning brief <date>`, and the digest as body. It goes to the configured
    destinations and is filed in the store for tomorrow's run.
 

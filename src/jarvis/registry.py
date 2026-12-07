@@ -20,6 +20,7 @@ BUILTIN_MODULES = (
     "jarvis.providers.imap",
     "jarvis.providers.folder",
     "jarvis.providers.command",
+    "jarvis.providers.todofile",
 )
 
 

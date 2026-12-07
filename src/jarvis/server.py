@@ -107,6 +107,23 @@ def build(jarvis: Jarvis) -> MCPServer:
         """Archive or junk items. Never deletes. Refused unless mode is "act"."""
         return jarvis.act(provider, action, ids)
 
+    @mcp.tool(annotations=ToolAnnotations(destructive_hint=False, idempotent_hint=True))
+    @_agent_errors
+    def add_todo(
+        title: Annotated[str, Field(description="What needs doing, one line")],
+        due: Annotated[str | None, Field(description="ISO date, e.g. 2026-12-09")] = None,
+        notes: Annotated[str | None, Field(description="Context, e.g. who asked and why")] = None,
+        source: Annotated[
+            str | None,
+            Field(description="Where it came from, e.g. mail.gmail:<id>; prevents duplicates"),
+        ] = None,
+        provider: Annotated[
+            str | None, Field(description="To-do provider; default the first that can add")
+        ] = None,
+    ) -> dict[str, Any]:
+        """Add a to-do. Never duplicates an open one with the same source or title."""
+        return jarvis.add_todo(title, due, notes, source, provider)
+
     @mcp.tool(annotations=READ_ONLY)
     @_agent_errors
     def store_get(

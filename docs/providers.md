@@ -13,7 +13,7 @@ categories, never about providers.
 |---|---|---|---|---|
 | `mail` | in, out | list, read, archive, junk, send | message | Gmail and iCloud (`imap`), Outlook (`graph`) |
 | `calendar` | in | list, read | event | iCloud (`caldav`), Outlook (`graph` or `ics`) |
-| `todo` | in, write | list, read, later add and complete | task | Text files (`folder`), Todoist (`todoist`), Apple Reminders (`eventkit`, Mac only), any tool via `command` |
+| `todo` | in, write | list, read, add, complete | task | JSON or Markdown file (`todofile`), Todoist (`todoist`), Apple Reminders (`eventkit`, Mac only), any tool via `command` |
 | `notes` | in | list, read, search | note | TBD (Apple Notes, Obsidian folder, ...) |
 | `messenger` | in, out | list, read, send | message | Discord (bot) |
 | `store` | write, read | put, get, search | entry | local Markdown folder (`folder`); other stores later |
@@ -128,6 +128,7 @@ tools. It doesn't get one tool per provider:
 | `read(provider, id)` | Full detail for one item |
 | `act(provider, action, ids)` | `archive`, `junk`, later `complete`. Refuses unless `mode = "act"` |
 | `store_get / store_search / store_put` | Read and write Jarvis's memory |
+| `add_todo(title, due, notes, source)` | Add a to-do to the first list that can take one; never duplicates; not gated by mode (it only adds) |
 | `deliver(name, subject, body)` | Send a result to the destinations set in `[deliver.<name>]`, and file it in the store |
 
 - **Safety lives in the server, not in the prompt.** Suggest mode, never deleting,
@@ -146,7 +147,7 @@ tools. It doesn't get one tool per provider:
   models still call Jarvis tools reliably that way; prefer exposing them directly.
 - **CLI.** `jarvis setup` and `jarvis connect` (see [setup.md](setup.md)),
   `jarvis serve`, `jarvis providers` (health check), and
-  `jarvis call <tool> '<json>'` for running a tool without an agent.
+  `jarvis call <tool> key=value ...` for running a tool without an agent.
 
 Providers are addressed as `category.name`, for example `mail.gmail`.
 `gather` doesn't fail when one provider fails: it returns everything else plus an
@@ -182,6 +183,7 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 | `caldav` | calendar (todo where the server allows) | CalDAV | any |
 | `ics` | calendar | Fetch a published `.ics` URL, read-only | any |
 | `graph` | mail, calendar, todo | Microsoft Graph, OAuth device-code login | any |
+| `todofile` | todo | A JSON list or Markdown checkboxes in one file; add, complete | any |
 | `todoist` | todo | Todoist REST API, API token | any |
 | `discord` | messenger | Discord bot API | any |
 | `folder` | store, notes, todo | Markdown or text files in a folder | any |
@@ -192,7 +194,7 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 provider without changes to Jarvis.
 
 How to add a type, a category or a command provider: [extending.md](extending.md).
-Built so far: `imap`, `folder` (store), `command`.
+Built so far: `imap`, `todofile`, `folder` (store), `command`.
 
 ## Open decisions
 ### Outlook and work accounts
@@ -210,7 +212,7 @@ and likely against work IT policy.
 ### To-dos
 Any mix of these can be on at once. `gather` returns them all, and the skill
 merges duplicates (the same task in two places) when it builds the brief.
-- **Text files (`folder`):** works everywhere, and the files can be edited by hand,
+- **A to-do file (`todofile`, built):** works everywhere, and the files can be edited by hand,
   synced, or kept in git. One task per line, Markdown checkboxes:
   ```
   - [ ] Book dentist due:2026-12-09

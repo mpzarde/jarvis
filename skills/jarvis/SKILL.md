@@ -49,8 +49,12 @@ Add an instance with a preset when one fits, and set the fields it still needs:
 ```bash
 jarvis setup add mail.personal --type imap --preset gmail --set user=<address> --set destinations.me=<address>
 jarvis setup add mail.icloud --type imap --preset icloud --set user=<address>
-jarvis setup add todo.notes --type command --set 'command=["my-todo-tool","--json"]'
+jarvis setup add todo.list --type todofile --preset markdown     # ~/todo.md
+jarvis setup add todo.tasks --type command --set 'command=["my-todo-tool","--json"]'
 ```
+For a to-do list kept in a local file, use `todofile` (JSON or Markdown). Don't
+write your own script for it. Use `command` only to wrap an existing tool: what
+it must print is under `item_format` in `jarvis setup types`.
 Names are `<category>.<name>`. Pick short names the user will recognize. List and
 map values take JSON. Change an instance later with
 `jarvis setup set <instance> key=value`, or switch it off with
@@ -76,6 +80,18 @@ jarvis setup discover <instance> --apply   # e.g. finds IMAP archive/junk folder
 jarvis setup check                         # contacts every instance
 ```
 Fix what `check` reports, then check again.
+
+## Using the tools from a shell
+Agents normally call Jarvis's MCP tools directly. If they are not available,
+run them from a shell without quoting JSON:
+```bash
+jarvis call gather workflow=morning
+jarvis call store_put key=morning/preferences text=@/tmp/prefs.md
+jarvis call add_todo title="Call the bank" due=2026-12-09
+jarvis call act provider=mail.gmail action=archive ids:='["123.45"]'
+```
+`key=value` is a string, `key=@file` reads a file, `key:=<json>` is a JSON value.
+Failures print `{"ok": false, "error": ...}`.
 
 ## Rules
 - Mode stays `suggest` (nothing is moved) unless the user explicitly asks for

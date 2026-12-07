@@ -7,7 +7,17 @@ from conftest import BASE, make_config
 from jarvis.core import Jarvis
 from jarvis.server import build
 
-TOOLS = {"providers", "gather", "read", "act", "store_get", "store_search", "store_put", "deliver"}
+TOOLS = {
+    "providers",
+    "gather",
+    "read",
+    "act",
+    "add_todo",
+    "store_get",
+    "store_search",
+    "store_put",
+    "deliver",
+}
 
 
 def server(tmp_path, extra=""):

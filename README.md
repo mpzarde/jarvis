@@ -36,7 +36,7 @@ with `jarvis connect claude|codex|pi`, or print a skill with `jarvis --skill`.
   category can have many instances, including several of one type: two Gmail
   accounts and an iCloud account are three `imap` instances.
 - **Few tools.** `gather` returns everything in one call. `read`, `act`,
-  `deliver` and the `store_*` tools do the rest. Small local models call a few
+  `add_todo`, `deliver` and the `store_*` tools do the rest. Small local models call a few
   coarse tools far more reliably than many fine ones.
 - **Tools do I/O, skills judge.** The server reads, moves and sends. Skills (the
   `skills/` folder) decide what matters.
@@ -49,7 +49,8 @@ with `jarvis connect claude|codex|pi`, or print a skill with `jarvis --skill`.
 | `providers` | Configured instances, status, actions |
 | `gather` | Every input category in one list; with `workflow` also that workflow's settings, preferences and last result |
 | `read` | Full detail for one item |
-| `act` | `archive` / `junk`; refused unless mode is `act`; every action logged |
+| `act` | `archive` / `junk` mail, `complete` to-dos; refused unless mode is `act`; logged |
+| `add_todo` | Add a to-do (never a duplicate); allowed in suggest mode because it only adds |
 | `store_get`, `store_search`, `store_put` | Jarvis's memory; old versions kept |
 | `deliver` | Send a result to configured destinations only, and file it |
 
@@ -74,7 +75,7 @@ built for small models too: few coarse tools and plain JSON.
 | Piece | State |
 |---|---|
 | Core server, setup, agent connection | built |
-| Providers: `imap` (Gmail, iCloud, Fastmail, any IMAP), `folder` store, `command` (any JSON source) | built |
+| Providers: `imap` (Gmail, iCloud, Fastmail, any IMAP), `todofile` (JSON or Markdown to-do file), `folder` store, `command` (any JSON source) | built |
 | Morning brief skill | built; tuning in progress |
 | CalDAV calendars, Todoist, Apple Reminders (macOS), Outlook (Graph), Discord | planned |
 | Scheduled runs, HTTP transport | planned |

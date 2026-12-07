@@ -23,6 +23,28 @@ FIELDS = (
 )
 
 
+# What each field means: shown by `jarvis setup types`, so an agent writing a
+# `command` provider knows what to print without reading this code.
+ITEM_FORMAT: dict[str, str] = {
+    "id": "required; stable and unique within the provider",
+    "title": "subject, event title or task text",
+    "from": "sender or organizer",
+    "date": "ISO time a message arrived",
+    "start": "ISO time an event starts",
+    "end": "ISO time an event ends",
+    "due": "ISO date or time a task is due",
+    "snippet": "short text or notes",
+    "url": "link to open the item",
+    "actions": 'actions the provider supports for it, e.g. ["archive"]',
+    "meta": "object of anything else; unknown top-level fields are moved here",
+}
+COMMAND_OUTPUT = (
+    'A `command` provider prints a JSON list of items (or {"items": [...]}) on stdout '
+    "and exits 0. `category` and `provider` come from the config. The window is in the "
+    "environment as JARVIS_SINCE and JARVIS_UNTIL (ISO)."
+)
+
+
 @dataclass
 class Item:
     category: str

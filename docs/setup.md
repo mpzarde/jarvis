@@ -80,4 +80,5 @@ App passwords:
 ## By hand
 Everything above works without an agent too:
 `jarvis setup status`, then follow `next`. `jarvis providers` gives a readable
-check, and `jarvis call gather '{"workflow": "morning"}'` runs one tool.
+check, and `jarvis call gather workflow=morning` runs one tool (`key=value`,
+`key=@file`, `key:=<json>`; errors come back as `{"ok": false, ...}`).

@@ -7,7 +7,7 @@ this command is for setup, checks and debugging. Setup commands print JSON.
     jarvis serve                 run the MCP server on stdio
     jarvis setup <action> ...    configure Jarvis (status, types, add, secret, workflow, ...)
     jarvis providers             check every provider (human-readable)
-    jarvis call <tool> [JSON]    call one MCP tool by hand
+    jarvis call <tool> k=v ...   call one MCP tool by hand (k=@file, k:=json, or -)
 """
 
 from __future__ import annotations
@@ -71,27 +71,67 @@ def cmd_providers(args) -> int:
     return 1 if any(r["status"] in ("broken", "unreachable") for r in rows) else 0
 
 
+def parse_call_args(items: list[str], stdin=None) -> dict:
+    """Tool arguments without shell-quoting JSON.
+
+    key=value      a string
+    key=@file      a string read from a file
+    key:=json      a JSON value: key:=3, key:='["a","b"]', key:=true
+    '{"k": "v"}'   a whole JSON object
+    -              a JSON object read from stdin
+    """
+    arguments: dict = {}
+    for item in items:
+        if item == "-":
+            data = json.loads((stdin or sys.stdin).read() or "{}")
+            if not isinstance(data, dict):
+                raise ValueError("stdin must hold a JSON object")
+            arguments.update(data)
+        elif item.lstrip().startswith("{"):
+            data = json.loads(item)
+            if not isinstance(data, dict):
+                raise ValueError("expected a JSON object")
+            arguments.update(data)
+        elif ":=" in item and item.index(":=") < item.find("=") + 1:
+            key, _, raw = item.partition(":=")
+            if raw.startswith("@"):
+                raw = Path(raw[1:]).expanduser().read_text()
+            arguments[key] = json.loads(raw)
+        elif "=" in item:
+            key, _, value = item.partition("=")
+            if value.startswith("@"):
+                value = Path(value[1:]).expanduser().read_text()
+            arguments[key] = value
+        else:
+            raise ValueError(f"expected key=value, key:=json, a JSON object or -, got {item!r}")
+    return arguments
+
+
 def cmd_call(args) -> int:
+    """Run one tool. Prints the result as JSON; failures print {"ok": false, "error"}."""
     from mcp.server.mcpserver.exceptions import ToolError
 
     from .server import build
 
     try:
-        arguments = json.loads(args.arguments) if args.arguments else {}
-    except json.JSONDecodeError as exc:
-        print(f"arguments must be a JSON object: {exc}", file=sys.stderr)
+        arguments = parse_call_args(args.arguments)
+    except (ValueError, OSError) as exc:  # JSONDecodeError is a ValueError
+        _print({"ok": False, "error": f"bad arguments: {exc}"})
         return 2
     server = build(_jarvis(args))
     try:
         result = asyncio.run(server.call_tool(args.tool, arguments))
     except ToolError as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        _print({"ok": False, "error": str(exc)})
         return 1
     payload = getattr(result, "structured_content", None)
     if payload is None:
         payload = [getattr(block, "text", str(block)) for block in result.content]
+    if getattr(result, "is_error", False):
+        _print({"ok": False, "error": payload})
+        return 1
     _print(payload)
-    return 1 if getattr(result, "is_error", False) else 0
+    return 0
 
 
 def _ask(question: str) -> bool:
@@ -277,9 +317,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--all", action="store_true", help="every supported agent found")
     p.add_argument("--force", action="store_true", help="move a same-named foreign skill aside")
     p.set_defaults(fn=cmd_connect)
-    p = sub.add_parser("call", help="call one MCP tool by hand")
+    p = sub.add_parser(
+        "call",
+        help="call one MCP tool by hand",
+        description="Arguments: key=value, key=@file, key:=<json>, a JSON object, or - (stdin).",
+    )
     p.add_argument("tool")
-    p.add_argument("arguments", nargs="?", help="JSON object of arguments")
+    p.add_argument("arguments", nargs="*", help="key=value, key=@file, key:=json, {...} or -")
     p.set_defaults(fn=cmd_call)
     _setup_parser(sub)
 
