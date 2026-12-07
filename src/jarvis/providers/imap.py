@@ -548,7 +548,10 @@ class ImapMail(Source, Sender, Replier):
             typ, data = conn.uid("FETCH", uid, "(UID FLAGS BODY.PEEK[])")
             fetched = parse_fetch(data) if typ == "OK" else []
             if not fetched or fetched[0]["literal"] is None:
-                raise ProviderError(f"{self.name}: no message {item_id!r} in the inbox")
+                raise ProviderError(
+                    f"no message {item_id!r} in the inbox: it was moved, or its id changed "
+                    "(e.g. restored from Trash); gather again for current ids"
+                )
         parsed = parse_message(fetched[0]["literal"])
         text = parsed.pop("text")
         parsed["text"] = text[:READ_CHARS]

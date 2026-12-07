@@ -49,3 +49,23 @@ def test_act_refusal_reaches_the_agent_as_tool_error(tmp_path):
     args = {"provider": "mail.home", "action": "archive", "ids": ["1"]}
     with pytest.raises(ToolError, match="nothing was changed"):
         asyncio.run(server(tmp_path).call_tool("act", args))
+
+
+def test_server_picks_up_config_changes(tmp_path):
+    import os
+
+    from conftest import BASE, make_config
+    from jarvis.core import Jarvis
+    from jarvis.server import LiveJarvis
+
+    live = LiveJarvis(Jarvis(make_config(tmp_path, BASE)))
+    assert "calendar.personal" in [p["name"] for p in live.providers(check=False)]
+    path = tmp_path / "config.toml"
+    path.write_text(path.read_text().replace('[calendar.personal]\ntype = "fake-cal"\n', ""))
+    os.utime(path, ns=(1, 1))  # a different mtime, however fast the test runs
+    assert "calendar.personal" not in [p["name"] for p in live.providers(check=False)]
+
+    path.write_text("not = [valid")
+    os.utime(path, ns=(2, 2))
+    assert [p["name"] for p in live.providers(check=False)]  # last good config kept
+    assert "invalid TOML" in live.reload_error

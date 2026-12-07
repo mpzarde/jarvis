@@ -5,15 +5,17 @@ from __future__ import annotations
 import re
 from datetime import datetime, time, timedelta, tzinfo
 
-_SPAN = re.compile(r"^\s*(\d+)\s*([mhdw])\s*$")
-_UNITS = {"m": "minutes", "h": "hours", "d": "days", "w": "weeks"}
+_SPAN = re.compile(r"^\s*(\d+)\s*([mhdwy])\s*$")
+_UNITS = {"m": "minutes", "h": "hours", "d": "days", "w": "weeks", "y": "years"}
 
 
 def parse_span(text: str) -> timedelta:
     match = _SPAN.match(text or "")
     if not match:
-        raise ValueError(f"not a span: {text!r} (use e.g. 30m, 24h, 2d, 1w)")
+        raise ValueError(f"not a span: {text!r} (use e.g. 30m, 24h, 2d, 1w, 1y)")
     amount, unit = match.groups()
+    if unit == "y":
+        return timedelta(days=365 * int(amount))
     return timedelta(**{_UNITS[unit]: int(amount)})
 
 

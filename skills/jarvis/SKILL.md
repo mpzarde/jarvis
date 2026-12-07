@@ -95,7 +95,9 @@ Use app passwords or tokens only, never a main account password.
 jarvis setup discover <instance> --apply   # e.g. finds IMAP archive/junk folders
 jarvis setup check                         # contacts every instance
 ```
-Fix what `check` reports, then check again.
+Fix what `check` reports, then check again. A running Jarvis server picks up
+config changes on its next tool call, so new accounts work without restarting
+the agent.
 
 ## 6. Running workflows on a schedule
 Workflows such as `morning` and `mail-check` can run by themselves. Jarvis

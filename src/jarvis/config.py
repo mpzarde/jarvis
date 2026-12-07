@@ -95,7 +95,9 @@ class Config:
     timezone: str | None = None
     state_dir: Path = DEFAULT_STATE.expanduser()
     skills_dir: Path | None = None
-    gather_timeout: float = 90.0
+    # Below the 60 s many agents allow a tool call, so a slow source is reported
+    # as timed out instead of the whole call failing.
+    gather_timeout: float = 45.0
     providers: list[ProviderSpec] = field(default_factory=list)
     deliver: dict[str, DeliverSpec] = field(default_factory=dict)
     workflows: dict[str, WorkflowSpec] = field(default_factory=dict)

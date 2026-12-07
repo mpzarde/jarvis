@@ -7,6 +7,8 @@ Tools are thin: argument names and descriptions for the model, then a call into
 from __future__ import annotations
 
 import functools
+import sys
+import threading
 from collections.abc import Callable
 from typing import Annotated, Any
 
@@ -18,6 +20,7 @@ from pydantic import Field
 
 from . import __version__, skills
 from .categories import INPUT_CATEGORIES
+from .config import ConfigError, load
 from .core import Jarvis, JarvisError
 
 INSTRUCTIONS = f"""\
@@ -46,8 +49,46 @@ def _agent_errors(fn: Callable[..., Any]) -> Callable[..., Any]:
     return wrapper
 
 
+class LiveJarvis:
+    """The Jarvis the tools use, rebuilt when the config file changes.
+
+    An agent keeps one server running for a whole session; without this, an
+    account added mid-session (`jarvis setup add`) would stay invisible until the
+    agent restarts. A config that fails to load leaves the last good one in use.
+    """
+
+    def __init__(self, jarvis: Jarvis):
+        self._jarvis = jarvis
+        self._stamp = self._mtime()
+        self._lock = threading.Lock()
+        self.reload_error: str | None = None
+
+    def _mtime(self) -> int | None:
+        try:
+            return self._jarvis.config.path.stat().st_mtime_ns
+        except OSError:
+            return None
+
+    def current(self) -> Jarvis:
+        with self._lock:
+            stamp = self._mtime()
+            if stamp is not None and stamp != self._stamp:
+                self._stamp = stamp
+                try:
+                    self._jarvis = Jarvis(load(self._jarvis.config.path))
+                    self.reload_error = None
+                except ConfigError as exc:
+                    self.reload_error = str(exc)
+                    print(f"jarvis: config changed but not reloaded: {exc}", file=sys.stderr)
+            return self._jarvis
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.current(), name)
+
+
 def build(jarvis: Jarvis) -> MCPServer:
     mcp = MCPServer(name="jarvis", version=__version__, instructions=INSTRUCTIONS)
+    jarvis = LiveJarvis(jarvis)  # type: ignore[assignment]
 
     @mcp.tool(annotations=READ_ONLY)
     @_agent_errors

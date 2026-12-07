@@ -139,3 +139,28 @@ def test_workflow_sources_can_name_instances(tmp_path):
     cfg = BASE + '\n[workflow.morning]\nsources = ["mail.home"]\n'
     items = Jarvis(make_config(tmp_path, cfg)).gather(workflow="morning")["items"]
     assert {i["provider"] for i in items} == {"mail.home"}
+
+
+def test_provider_checks_run_in_parallel_with_timeout(tmp_path):
+    import time as _time
+
+    from conftest import FakeCalendar
+
+    def slow_check(self):
+        _time.sleep(2)
+        return "ok"
+
+    text = BASE.replace(
+        'state_dir = "{tmp}/state"', 'state_dir = "{tmp}/state"\ngather_timeout = 0.3'
+    )
+    j = Jarvis(make_config(tmp_path, text))
+    original = FakeCalendar.check
+    FakeCalendar.check = slow_check
+    try:
+        start = _time.monotonic()
+        rows = {r["name"]: r for r in j.providers(check=True)}
+        assert _time.monotonic() - start < 1.5
+    finally:
+        FakeCalendar.check = original
+    assert rows["calendar.personal"]["error"] == "timed out"
+    assert rows["mail.home"]["status"] == "ok"

@@ -89,10 +89,32 @@ class Jarvis:
         """An enabled, working provider instance by name, e.g. mail.gmail."""
         return self._get(name)
 
+    def _spec(self, name: str) -> ProviderSpec:
+        return next(p for p in self.config.providers if p.full_name == name)
+
     def _by_category(self, category: str) -> list[Provider]:
         return [p for p in self._providers.values() if p.category == category]
 
     def providers(self, check: bool = True) -> list[dict[str, Any]]:
+        statuses: dict[str, Any] = {}
+        if check:  # in parallel, within the gather timeout
+            live = {
+                name: p
+                for name, p in self._providers.items()
+                if name not in self._broken and self._spec(name).enabled
+            }
+            if live:
+                pool = ThreadPoolExecutor(max_workers=min(8, len(live)))
+                futures = {pool.submit(p.check): name for name, p in live.items()}
+                done, _ = wait(futures, timeout=self.config.gather_timeout)
+                pool.shutdown(wait=False, cancel_futures=True)
+                for future, name in futures.items():
+                    if future not in done:
+                        statuses[name] = ("unreachable", "timed out")
+                    elif future.exception() is not None:
+                        statuses[name] = ("unreachable", _describe(future.exception()))
+                    else:
+                        statuses[name] = (future.result(), None)
         out = []
         for spec in self.config.providers:
             entry: dict[str, Any] = {
@@ -106,12 +128,10 @@ class Jarvis:
             elif spec.full_name in self._broken:
                 entry["status"] = "broken"
                 entry["error"] = self._broken[spec.full_name]
-            elif check:
-                try:
-                    entry["status"] = self._providers[spec.full_name].check()
-                except Exception as exc:
-                    entry["status"] = "unreachable"
-                    entry["error"] = _describe(exc)
+            elif check and spec.full_name in statuses:
+                entry["status"], error = statuses[spec.full_name]
+                if error:
+                    entry["error"] = error
             else:
                 entry["status"] = "configured"
             if isinstance(self._providers.get(spec.full_name), Source):

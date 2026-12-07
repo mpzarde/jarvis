@@ -61,6 +61,8 @@ local model can follow the loop.
   `imap`.
 - **Jarvis writes the config,** not the agent. Comments are kept, every change is
   validated, and the old file goes to `~/.config/jarvis/.backups/`.
+- **No restart needed.** A running server reloads the config when the file
+  changes; if the new file doesn't load, it keeps the last good one.
 
 ## Secrets
 `jarvis setup secret <instance>` prompts in a terminal. When an agent runs it,
