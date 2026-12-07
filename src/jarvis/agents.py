@@ -21,6 +21,7 @@ from . import skills
 from .config import CONFIG_ENV
 
 SERVER_NAME = "jarvis"
+DESCRIPTION = "Your mail, calendars, to-dos, notes, messages and Jarvis's memory"
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,18 @@ AGENTS: dict[str, Agent] = {
             "pi",
             "pi",
             "~/.agents/skills",
-            ("pi", "mcp", "add", SERVER_NAME),
+            # pi hides MCP tools behind its codemode scripting tool by default; small
+            # models then fall back to shelling out. Jarvis's few tools go direct.
+            (
+                "pi",
+                "mcp",
+                "add",
+                SERVER_NAME,
+                "--exposure",
+                "direct",
+                "--description",
+                DESCRIPTION,
+            ),
             None,
         ),
     )

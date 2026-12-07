@@ -73,7 +73,10 @@ def test_pi_add_replaces_without_get(monkeypatch):
     monkeypatch.setattr(agents, "serve_command", lambda: ["/bin/jarvis", "serve"])
     calls = []
     agents.register_mcp(agents.AGENTS["pi"], lambda argv: calls.append(argv) or proc(0))
-    assert calls == [["pi", "mcp", "add", "jarvis", "--", "/bin/jarvis", "serve"]]
+    argv = calls[0]
+    assert argv[:4] == ["pi", "mcp", "add", "jarvis"]
+    assert argv[argv.index("--exposure") + 1] == "direct"  # not hidden behind codemode
+    assert argv[-3:] == ["--", "/bin/jarvis", "serve"]
 
 
 def test_serve_command_passes_custom_config(monkeypatch):
