@@ -3,7 +3,9 @@
 A personal assistant for the agents you already use. Jarvis is an MCP server
 that gives Claude Code, Codex, pi or any MCP client your mail, calendars, to-dos,
 notes, messages and its own memory as a few coarse tools. Workflows such as a
-**morning brief** are skills on top: plain instructions any agent can follow.
+**morning brief** or a **mail check** are skills on top: plain instructions any
+agent can follow. They can run on a schedule and reach you by mail, Discord or
+push notification.
 
 Jarvis runs on your machine and works with whatever model your agent uses: a
 cloud plan such as Claude Max, or a local model. It never deletes anything, and
@@ -32,7 +34,8 @@ with `jarvis connect claude|codex|pi`, or print a skill with `jarvis --skill`.
 
 ## How it works
 - **Categories and providers.** Sources are grouped by category: `mail`,
-  `calendar`, `todo`, `notes`, `messenger`, and `store` (Jarvis's memory). Each
+  `calendar`, `todo`, `notes`, `messenger`, `notify` (send-only, e.g. push
+  notifications), and `store` (Jarvis's memory). Each
   category can have many instances, including several of one type: two Gmail
   accounts and an iCloud account are three `imap` instances.
 - **Few tools.** `gather` returns everything in one call. `read`, `act`,
@@ -42,7 +45,11 @@ with `jarvis connect claude|codex|pi`, or print a skill with `jarvis --skill`.
   `skills/` folder) decide what matters.
 - **Workflows** keep their settings in `[workflow.<name>]` and your preferences
   in the store, so the brief remembers what you told it and what it planned
-  yesterday.
+  yesterday. Rules shared by several workflows (e.g. `mail/preferences`) live
+  in one place.
+- **Schedules.** `jarvis setup schedule mail-check --every 15m` installs an OS
+  job (launchd, systemd or cron) that starts your agent unattended. With
+  `only_if_new`, no new mail means no model call.
 
 | Tool | Does |
 |---|---|
@@ -52,7 +59,7 @@ with `jarvis connect claude|codex|pi`, or print a skill with `jarvis --skill`.
 | `act` | `archive` / `junk` mail, `complete` to-dos; refused unless mode is `act`; logged |
 | `add_todo` | Add a to-do (never a duplicate); allowed in suggest mode because it only adds |
 | `store_get`, `store_search`, `store_put` | Jarvis's memory; old versions kept |
-| `deliver` | Send a result to configured destinations only, and file it |
+| `deliver` | Send a result to configured destinations only (mail, Discord, push), and file it |
 
 ## Choosing a model
 Any model your agent supports works. The trade-off is privacy: Jarvis hands your
@@ -75,10 +82,11 @@ built for small models too: few coarse tools and plain JSON.
 | Piece | State |
 |---|---|
 | Core server, setup, agent connection | built |
-| Providers: `imap` (Gmail, iCloud, Fastmail, any IMAP), `todofile` (JSON or Markdown to-do file), `folder` store, `command` (any JSON source) | built |
-| Morning brief skill | built; tuning in progress |
-| CalDAV calendars, Todoist, Apple Reminders (macOS), Outlook (Graph), Discord | planned |
-| Scheduled runs, HTTP transport | planned |
+| Providers: `imap` (Gmail, iCloud, Fastmail, any IMAP), `todofile` (JSON or Markdown to-do file), `discord`, `ntfy`, `folder` store, `command` (any JSON source) | built |
+| Morning brief and mail check skills | built; tuning in progress |
+| Scheduled runs (launchd, systemd, cron) | built |
+| CalDAV calendars, Todoist, Apple Reminders (macOS), Outlook (Graph) | planned |
+| HTTP transport | planned |
 
 ## Docs
 - [docs/setup.md](docs/setup.md): setup commands, secrets, connecting agents

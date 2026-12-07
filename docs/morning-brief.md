@@ -33,12 +33,15 @@ you and saves two things:
   to = ["mail.personal:me"]
   file = ["store.local"]
   ```
-- **Preferences** in the store under `morning/preferences`, in your own words:
-  who is always important, what is noise, what must never be missed, archive and
-  junk rules, and what you're happy to delegate.
+- **Preferences** in the store, in your own words. Mail rules (who is always
+  important, what is noise, what must never be missed, archive and junk rules)
+  go under `mail/preferences`, shared with every workflow that reads mail, such
+  as the [mail check](#mail-checks). What's particular to the brief (what you're
+  happy to delegate, what to include) goes under `morning/preferences`.
 
 Each run calls `gather(workflow="morning")`, which returns the items plus those
-settings, your preferences and yesterday's brief.
+settings, both sets of preferences, yesterday's brief and what other workflows
+found most recently.
 
 ## Safety
 - "Delete" = archive. "Spam" = move to the provider's junk folder. Never hard-delete.
@@ -64,19 +67,51 @@ See [providers.md](providers.md).
   Microsoft Graph is planned. Calendar invites in mail count as events.
 - **calendar:** CalDAV (iCloud and others) and Outlook through Graph or a
   published ICS link are planned.
-- **todo:** any JSON-printing tool through `command` today; text files, Todoist
-  and Apple Reminders (macOS only) are planned.
-- **notes, messenger:** planned.
+- **todo:** a JSON or Markdown file (`todofile`), or any JSON-printing tool
+  through `command`. Todoist and Apple Reminders (macOS only) are planned.
+- **messenger:** Discord channels through a bot (`discord`).
+- **notes:** planned.
+
+The brief can also go out as a push notification (`notify`, e.g. ntfy) or a
+Discord message, though a full brief reads better by mail.
 
 ## Running it every morning
-Planned: `jarvis setup schedule morning` will install a launchd (macOS) or
-systemd (Linux) timer that runs the brief with your agent of choice, for example
-Claude Code on your Claude plan or pi against a local model. Until then, ask your agent to "run my morning brief".
+```sh
+jarvis setup schedule morning --at 07:30 --days weekdays --agent pi
+```
+This saves `schedule = { at = ["07:30"], days = "weekdays" }` and `agent` in
+`[workflow.morning]`, and installs a launchd agent (macOS), a systemd user timer
+(Linux) or a tagged crontab line. At 07:30 the job runs `jarvis run morning`,
+which starts the agent unattended (`pi -p`, `claude -p` or `codex exec`) with a
+short prompt naming the skill. A run missed while the machine slept happens on
+wake. Runs never overlap. `jarvis setup status` shows the schedule and recent
+runs; output goes to `logs/morning.log` in the state folder. You can still just
+ask your agent to "run my morning brief".
+
+## Mail checks
+The `mail-check` skill sets up a separate, frequent workflow ("check my mail
+every 15 minutes", "at 10, 2 and 6"). It uses the same `mail/preferences`,
+looks only at mail since the last check (`since = "last"`), tidies it in act
+mode, and sends a short notification only when something is important.
+```toml
+[workflow.mail-check]
+sources = ["mail"]
+since = "last"
+deliver = "mail-check"                 # e.g. to notify.phone:me
+schedule = { every = "15m", between = "07:00-22:00" }
+agent = "pi"
+only_if_new = true                     # no new mail: the agent isn't started
+```
+The workflows stay separate instead of calling each other: they share the rules
+(`mail/preferences`) and each other's latest results through the store. A check
+that should behave differently at some times ("at 18:00 send a summary even if
+nothing is urgent") says so in `mail-check/preferences`; each run knows its
+scheduled time. Differences Jarvis enforces (sources, destination, agent) make a
+separate workflow.
 
 ## Roadmap
 1. Tune the morning skill in suggest mode, against a cloud model and a small local model.
-2. `caldav` calendars, to-do providers (`folder` text files, `todoist`,
-   `eventkit`), `discord` messenger.
-3. Scheduled runs, then act mode.
+2. `caldav` calendars, more to-do providers (`todoist`, `eventkit`).
+3. Act mode, once suggest mode has earned trust.
 4. Outlook (Microsoft Graph).
 5. HTTP transport so agents on other machines can use one Jarvis server.

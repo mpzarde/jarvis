@@ -37,8 +37,11 @@ When a source needs actions (archive, complete, send), real auth, or is used oft
        def read(self, item_id) -> dict: ...
    ```
    - Implement the base classes the category needs (`Source` for input, `Store`
-     for store). Add `Sender` for `send`. Set `actions = (...)` and implement
-     `act` for actions.
+     for store, `Sender` for send-only categories such as `notify`). Add
+     `Sender` to an input type for `send` and `Creator` for `add_todo`. Set
+     `actions = (...)` and implement `act` for actions.
+   - Web APIs go through `jarvis.http.request`, which tests replace with a fake
+     (see `tests/test_notify.py`).
    - Read options with `self.option(...)` / `self.require(...)` (these fall back
      to the linked account) and secrets with `self.secret("password")`.
    - Raise `ProviderError` with a clear message. Never put a secret in it.

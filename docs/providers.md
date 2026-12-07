@@ -15,7 +15,8 @@ categories, never about providers.
 | `calendar` | in | list, read | event | iCloud (`caldav`), Outlook (`graph` or `ics`) |
 | `todo` | in, write | list, read, add, complete | task | JSON or Markdown file (`todofile`), Todoist (`todoist`), Apple Reminders (`eventkit`, Mac only), any tool via `command` |
 | `notes` | in | list, read, search | note | TBD (Apple Notes, Obsidian folder, ...) |
-| `messenger` | in, out | list, read, send | message | Discord (bot) |
+| `messenger` | in, out | list, read, send | message | Discord (`discord`, a bot) |
+| `notify` | out | send | – | Push notifications (`ntfy`) |
 | `store` | write, read | put, get, search | entry | local Markdown folder (`folder`); other stores later |
 
 - **In** categories feed the brief. Their items come back from `gather`.
@@ -124,9 +125,9 @@ tools. It doesn't get one tool per provider:
 | Tool | Does |
 |---|---|
 | `providers` | List the providers in each category and whether each one is reachable |
-| `gather(since, until, categories)` | Query every enabled input provider and return one normalized list |
+| `gather(since, until, categories, workflow)` | Query every enabled input provider and return one normalized list; with `workflow`, also its settings, preferences (its own and shared per category, e.g. `mail/preferences`), last result, other workflows' latest results, and the scheduled run in progress |
 | `read(provider, id)` | Full detail for one item |
-| `act(provider, action, ids)` | `archive`, `junk`, later `complete`. Refuses unless `mode = "act"` |
+| `act(provider, action, ids)` | `archive`, `junk`, `complete`. Refuses unless `mode = "act"` |
 | `store_get / store_search / store_put` | Read and write Jarvis's memory |
 | `add_todo(title, due, notes, source)` | Add a to-do to the first list that can take one; never duplicates; not gated by mode (it only adds) |
 | `deliver(name, subject, body)` | Send a result to the destinations set in `[deliver.<name>]`, and file it in the store |
@@ -185,7 +186,8 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 | `graph` | mail, calendar, todo | Microsoft Graph, OAuth device-code login | any |
 | `todofile` | todo | A JSON list or Markdown checkboxes in one file; add, complete | any |
 | `todoist` | todo | Todoist REST API, API token | any |
-| `discord` | messenger | Discord bot API | any |
+| `discord` | messenger | Discord bot API: reads chosen channels, posts to named ones, never pings | any |
+| `ntfy` | notify | ntfy publish API (ntfy.sh or self-hosted); the topic is a secret | any |
 | `folder` | store, notes, todo | Markdown or text files in a folder | any |
 | `command` | any category | Runs a command that speaks the category's JSON | any |
 | `eventkit` | calendar, todo | EventKit through pyobjc | macOS only, optional |
@@ -194,7 +196,7 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 provider without changes to Jarvis.
 
 How to add a type, a category or a command provider: [extending.md](extending.md).
-Built so far: `imap`, `todofile`, `folder` (store), `command`.
+Built so far: `imap`, `todofile`, `ntfy`, `discord`, `folder` (store), `command`.
 
 ## Open decisions
 ### Outlook and work accounts

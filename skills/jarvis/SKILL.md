@@ -1,6 +1,6 @@
 ---
 name: jarvis
-description: Install, set up, check and use Jarvis, a personal assistant MCP server for the user's mail, calendars, to-dos, notes, messages and memory. Use when the user asks to install or configure Jarvis, add or fix an account or source, or check that Jarvis works.
+description: Install, set up, check and use Jarvis, a personal assistant MCP server for the user's mail, calendars, to-dos, notes, messages, notifications and memory. Use when the user asks to install or configure Jarvis, add or fix an account or source, set up notifications, schedule a workflow, or check that Jarvis works.
 ---
 
 # Jarvis
@@ -53,7 +53,23 @@ jarvis setup add todo.list --type todofile --preset markdown     # ~/todo.md
 jarvis setup add todo.tasks --type command --set 'command=["my-todo-tool","--json"]'
 ```
 For a to-do list kept in a local file, use `todofile` (JSON or Markdown). Don't
-write your own script for it. Use `command` only to wrap an existing tool: what
+write your own script for it.
+
+Ways to reach the user (they never pick recipients themselves; `deliver` only
+reaches named destinations):
+```bash
+jarvis setup add notify.phone --type ntfy --preset ntfy.sh          # push to phone/desktop
+jarvis setup add messenger.discord --type discord --preset bot      # read and post on Discord
+```
+- **ntfy:** the user installs the ntfy app and subscribes to a long,
+  hard-to-guess topic; the topic is the secret (step 4). Its destination is
+  always `notify.phone:me`.
+- **Discord:** the user creates a bot (the secret's help explains how) and adds
+  it to their server. `discover --apply` then lists the channels it can see;
+  ask which ones to read and keep only those in `channels`. Ask which channel
+  Jarvis may post to and set it with `jarvis setup set messenger.discord
+  destinations.me=<channel id>`.
+ Use `command` only to wrap an existing tool: what
 it must print is under `item_format` in `jarvis setup types`.
 Names are `<category>.<name>`. Pick short names the user will recognize. List and
 map values take JSON. Change an instance later with
@@ -80,6 +96,23 @@ jarvis setup discover <instance> --apply   # e.g. finds IMAP archive/junk folder
 jarvis setup check                         # contacts every instance
 ```
 Fix what `check` reports, then check again.
+
+## 6. Running workflows on a schedule
+Workflows such as `morning` and `mail-check` can run by themselves. Jarvis
+installs a job in the OS scheduler (launchd on a Mac, a systemd user timer on
+Linux, else cron) that runs `jarvis run <workflow>`, which starts the chosen
+agent unattended:
+```bash
+jarvis setup schedule mail-check --every 15m --between 07:00-22:00 --agent pi --only-if-new
+jarvis setup schedule morning --at 07:30 --days weekdays --agent claude
+jarvis setup schedule mail-check --off
+jarvis run mail-check --dry-run      # what a run would do, without starting the agent
+```
+Turn what the user says into flags: "every 15 minutes" is `--every 15m`; "at 10,
+2 and 6" is `--at 10:00,14:00,18:00`; "weekdays" is `--days weekdays`. The
+workflow must exist first (its skill sets it up). `jarvis setup status` shows
+each schedule, whether its job is installed and its recent runs; logs are in
+the state folder under `logs/`.
 
 ## Using the tools from a shell
 Agents normally call Jarvis's MCP tools directly. If they are not available,

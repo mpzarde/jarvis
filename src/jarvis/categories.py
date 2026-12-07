@@ -39,6 +39,7 @@ CATEGORIES: dict[str, Category] = {
         Category("todo", input=True, creates=True),
         Category("notes", input=True),
         Category("messenger", input=True, sends=True),
+        Category("notify", input=False, sends=True),
         Category("store", input=False, stores=True),
     )
 }
@@ -131,7 +132,7 @@ class Source(Provider):
 
 
 class Sender(Provider):
-    """Categories that can deliver results (mail, messenger).
+    """Categories that can deliver results (mail, messenger, notify).
 
     Destinations are names from the provider's `destinations` option. The agent
     never supplies an address.
@@ -179,9 +180,17 @@ class Store(Provider):
 
 
 # Which base class a provider must implement to serve each category. Sending is
-# optional: a mail or messenger provider may be read-only, and `deliver` checks for
-# Sender when a delivery names it.
+# optional for input categories (a mail or messenger provider may be read-only;
+# `deliver` checks for Sender) and required for send-only ones (notify).
 REQUIRED_BASES: dict[str, tuple[type, ...]] = {
-    name: tuple(base for base, needed in ((Source, cat.input), (Store, cat.stores)) if needed)
+    name: tuple(
+        base
+        for base, needed in (
+            (Source, cat.input),
+            (Store, cat.stores),
+            (Sender, cat.sends and not cat.input),
+        )
+        if needed
+    )
     for name, cat in CATEGORIES.items()
 }

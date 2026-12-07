@@ -24,7 +24,10 @@ short.
 2. **How far to look.** The default is mail from the last 24 hours plus anything
    due or scheduled until the end of today. Ask if they want more, such as a
    Monday brief that covers the weekend.
-3. **What matters.** Ask:
+3. **What matters.** First check `store_get mail/preferences`: these are the
+   user's mail rules, shared by every workflow that reads mail (the morning
+   brief, mail checks). If they exist, show them and ask what to change.
+   Otherwise ask:
    - Which people or senders are always important (family, boss, clients).
    - What is noise: newsletters, receipts and notifications they never read.
    - Which deadlines or kinds of mail must never be missed (bills, medical,
@@ -41,27 +44,45 @@ short.
 6. **Delegation.** Ask what kinds of work they are happy to hand to agents, and
    which agent they hand work to. The brief suggests two or three
    such items each day, with a ready-to-paste prompt.
-7. **Where the brief goes.** Email to themselves, a messenger, or only the store.
-   The destination must be a named destination of a configured instance (e.g.
-   `mail.gmail:me`). Add one with
+7. **Where the brief goes.** Email to themselves, a messenger (e.g.
+   `messenger.discord:me`), a push notification (`notify.phone:me`; best for a
+   short summary), or only the store. The destination must be a named
+   destination of a configured instance (e.g. `mail.gmail:me`). Add one with
    `jarvis setup set <instance> destinations.me=<address>` if needed.
+8. **When it runs.** Ask whether the brief should arrive by itself, e.g. every
+   weekday at 7:30, and which agent should run it (the one they use now is a
+   good default). Mention that an unattended run uses that agent's model.
 
 Then save it. Settings go in the config:
 ```bash
 jarvis setup workflow morning --sources mail,calendar,todo --since 24h --until today --deliver-to mail.gmail:me
 ```
 `--sources` takes categories (`mail`) or instances (`mail.gmail`). Judgment goes
-in the store as Markdown, in the user's own words: call `store_put` with key
-`morning/preferences`. Use sections such as *Always important*, *Noise*,
-*Never miss*, *Archive/junk rules*, *To-dos*, *Delegation*.
+in the store as Markdown, in the user's own words, with `store_put`:
+- `mail/preferences`: the mail rules (*Always important*, *Noise*, *Never miss*,
+  *Archive/junk rules*, *To-dos*). Every mail workflow reads these.
+- `morning/preferences`: what is particular to the brief (*Delegation*, what to
+  include, anything that depends on the day).
+
+If `morning/preferences` holds mail rules from before, move them to
+`mail/preferences` (read both, write both; old versions are kept).
+
+For a schedule:
+```bash
+jarvis setup schedule morning --at 07:30 --days weekdays --agent pi
+```
 
 Finish by offering to run the brief once now.
 
 ## Running the brief
-1. Call `gather` with `workflow: "morning"`. It returns the items, the
-   workflow's settings, the user's `preferences` and the `previous` brief. If
-   `errors` lists providers, say so at the top of the digest.
-2. Sort every `mail` item into exactly one bucket. Apply the preferences first.
+1. Call `gather` with `workflow: "morning"`. Its `workflow` part holds the
+   brief's `preferences`, the shared ones in `shared_preferences` (e.g.
+   `mail`), the `previous` brief, and `other_workflows`: what other workflows
+   (such as mail checks) found most recently. If `workflow.run` is present,
+   this is an unattended scheduled run: don't ask questions, finish the brief.
+   If `errors` lists providers, say so at the top of the digest.
+2. Sort every `mail` item into exactly one bucket. Apply the preferences first
+   (`shared_preferences.mail`, then the brief's own).
    - **junk**: spam, phishing, unsolicited marketing.
    - **archive**: newsletters, receipts, notifications and FYIs that need
      nothing. `meta.bulk` is a strong hint.
@@ -79,7 +100,8 @@ Finish by offering to run the brief once now.
    - `calendar` items today, plus invites found in messages (`meta.invite`)
    - `todo` items due today or overdue, and flagged ones
    - deadlines found in important mail and messages
-   - anything still open from the `previous` brief
+   - anything still open from the `previous` brief, or flagged by another
+     workflow in `other_workflows`
    Order them by time. Put items with no time at the end.
 6. Pick two or three items an agent could do (prefer `meta.delegable` and the
    kinds of work named in the preferences). Write a ready-to-paste prompt for

@@ -14,7 +14,7 @@ from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import contract, registry
+from . import contract, registry, runs
 from .categories import (
     CATEGORIES,
     INPUT_CATEGORIES,
@@ -127,6 +127,12 @@ class Jarvis:
     ) -> dict[str, Any]:
         spec = self.config.workflows.get(workflow) if workflow else None
         since = since or (spec.since if spec else "24h")
+        if since == "last":
+            if not workflow:
+                raise JarvisError('since "last" needs a workflow')
+            since = runs.last_success(self.config.state_dir, workflow) or "24h"
+            if since != "24h" and datetime.fromisoformat(since) > self.ctx.now():
+                since = "24h"  # the clock went back; don't build an empty window
         until = until or (spec.until if spec else "1d")
         wanted = list(categories or INPUT_CATEGORIES)
         bad = [c for c in wanted if c not in INPUT_CATEGORIES]
@@ -174,7 +180,12 @@ class Jarvis:
         return result
 
     def _workflow_context(self, name: str) -> dict[str, Any]:
-        """Settings, the user's preferences and the last result of a workflow."""
+        """What a workflow run needs besides the items.
+
+        Its settings; the run in progress (scheduled time, new items); the user's
+        preferences for this workflow and the shared ones for each category it
+        reads (e.g. mail/preferences); its last result; other workflows' latest.
+        """
         spec = self.config.workflows.get(name)
         context: dict[str, Any] = {"name": name, "configured": spec is not None}
         if spec is None:
@@ -184,17 +195,42 @@ class Jarvis:
             )
         else:
             context.update(sources=spec.sources or ["all"], deliver=spec.deliver)
+            if spec.schedule:
+                context["schedule"] = spec.schedule.describe()
+        run = runs.current_run(self.config.state_dir, name, self.ctx.now())
+        if run:
+            context["run"] = run
         try:
             store = self._store(None)
         except JarvisError:
             return context
-        for key, label in ((f"{name}/preferences", "preferences"), (f"{name}/latest", "previous")):
+
+        def get(key: str, limit: int = MAX_CONTEXT_CHARS) -> str | None:
             try:
                 text = store.get(key)
             except Exception:
-                text = None
+                return None
+            return text[:limit] if text else None
+
+        for key, label in ((f"{name}/preferences", "preferences"), (f"{name}/latest", "previous")):
+            text = get(key)
             if text:
-                context[label] = text[:MAX_CONTEXT_CHARS]
+                context[label] = text
+        categories = sorted(
+            {s.split(".", 1)[0] for s in spec.sources}
+            if spec and spec.sources
+            else INPUT_CATEGORIES
+        )
+        shared = {c: t for c in categories if (t := get(f"{c}/preferences"))}
+        if shared:
+            context["shared_preferences"] = shared
+        others = {
+            other: text
+            for other in self.config.workflows
+            if other != name and (text := get(f"{other}/latest", MAX_CONTEXT_CHARS // 4))
+        }
+        if others:
+            context["other_workflows"] = others
         return context
 
     def read(self, provider: str, item_id: str) -> dict[str, Any]:

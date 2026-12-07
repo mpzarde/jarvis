@@ -35,7 +35,9 @@ skills such as `morning` decide what to do with them. See `README.md`.
 ## Layout
 - `src/jarvis/`: the server (`core.py` holds logic and safety rules; `server.py`
   and `cli.py` stay thin), `providers/`, setup (`setup.py`, `contract.py`,
-  `configfile.py`, `secret_entry.py`) and agent connection (`agents.py`).
+  `configfile.py`, `secret_entry.py`), agent connection (`agents.py`) and
+  scheduled runs (`schedule.py` parses schedules and writes job files, `jobs.py`
+  installs them, `runs.py` is `jarvis run`).
 - `skills/<name>/SKILL.md`: the skills, shipped in the package as
   `jarvis/_skills`. `.agents/skills` and `.claude/skills` link here.
 - `docs/`: design notes and guides. `docs/extending.md` explains how to add a

@@ -21,6 +21,8 @@ BUILTIN_MODULES = (
     "jarvis.providers.folder",
     "jarvis.providers.command",
     "jarvis.providers.todofile",
+    "jarvis.providers.ntfy",
+    "jarvis.providers.discord",
 )
 
 

@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from . import contract, registry, secret_entry
+from . import agents, contract, jobs, registry, runs, secret_entry
+from . import schedule as schedule_mod
 from .categories import CATEGORIES, INPUT_CATEGORIES
 from .config import ConfigError, load
 from .configfile import ConfigFile
@@ -113,15 +114,27 @@ def status(path: Path, check: bool = False) -> dict[str, Any]:
         next_steps.append("jarvis setup add store.local --type folder --preset local")
     if not cfg.deliver:
         next_steps.append("jarvis setup deliver morning --to mail.<name>:me --file store.local")
-    result["workflows"] = {
-        name: {
+    result["workflows"] = {}
+    for name, w in cfg.workflows.items():
+        entry = {
             "sources": w.sources or ["all"],
             "since": w.since,
             "until": w.until,
             "deliver": w.deliver,
         }
-        for name, w in cfg.workflows.items()
-    }
+        if w.schedule:
+            entry.update(
+                schedule=w.schedule.describe(),
+                agent=w.agent,
+                only_if_new=w.only_if_new,
+                installed=jobs.installed(name),
+            )
+            if not entry["installed"]:
+                next_steps.append(f"jarvis setup schedule {name}   (reinstall its job)")
+        last = runs.recent(cfg.state_dir, name, limit=3)
+        if last:
+            entry["recent_runs"] = last
+        result["workflows"][name] = entry
     if "morning" not in cfg.workflows:
         next_steps.append(
             "set up the morning brief: ask the user (see the morning skill), then "
@@ -333,6 +346,106 @@ def workflow(
     }
 
 
+def schedule(
+    path: Path,
+    name: str,
+    *,
+    every: str | None = None,
+    at: str | None = None,
+    between: str | None = None,
+    days: str | None = None,
+    agent: str | None = None,
+    model: str | None = None,
+    only_if_new: bool | None = None,
+    off: bool = False,
+    install: bool = True,
+    kind: str | None = None,
+    home: Path | None = None,
+    run: jobs.Runner | None = None,
+) -> dict[str, Any]:
+    """Run a workflow on a schedule: save it in [workflow.<name>] and install the OS job."""
+    path = path.expanduser()
+    cfg = load(path)
+    spec = cfg.workflows.get(name)
+    if spec is None:
+        raise SetupError(
+            f"no [workflow.{name}] yet: set the workflow up first (jarvis setup workflow {name} ...)"
+        )
+    job_args: dict[str, Any] = {"kind": kind, "home": home}
+    if run is not None:
+        job_args["run"] = run
+    cf = ConfigFile(path)
+    if off:
+        cf.set_workflow(name, {"schedule": None})
+        try:
+            cf.save()
+        except ConfigError as exc:
+            raise SetupError(str(exc)) from None
+        removed = jobs.uninstall(name, **job_args) if install else {}
+        return {"workflow": name, "schedule": None, **removed}
+
+    values: dict[str, Any] = {}
+    if every or at or between or days:
+        if not (every or at) and spec.schedule:  # e.g. only --days: keep the times
+            raw = dict(spec.schedule.raw)
+            every, at = raw.get("every"), ",".join(raw.get("at", [])) or None
+            between = between or raw.get("between")
+        try:
+            values["schedule"] = schedule_mod.normalize(every, at, between, days)
+        except schedule_mod.ScheduleError as exc:
+            raise SetupError(str(exc)) from None
+    elif spec.schedule is None:
+        raise SetupError("give --every (e.g. 15m) or --at (e.g. 10:00,14:00,18:00)")
+    if agent:
+        if agent not in agents.AGENTS:
+            raise SetupError(f"agent must be one of {list(agents.AGENTS)}")
+        values["agent"] = agent
+    elif not spec.agent:
+        found = [a.name for a in agents.detect()]
+        if len(found) != 1:
+            raise SetupError(
+                "which agent should run it? Ask the user, then pass --agent "
+                + "|".join(found or list(agents.AGENTS))
+            )
+        values["agent"] = found[0]
+    if model is not None:
+        values["model"] = model or None
+    if only_if_new is not None:
+        values["only_if_new"] = only_if_new
+    cf.set_workflow(name, values)
+    try:
+        cf.save()
+    except ConfigError as exc:
+        raise SetupError(str(exc)) from None
+
+    cfg = load(path)
+    spec = cfg.workflows[name]
+    assert spec.schedule is not None
+    result: dict[str, Any] = {
+        "workflow": name,
+        "schedule": spec.schedule.describe(),
+        "agent": spec.agent,
+        "model": spec.model,
+        "only_if_new": spec.only_if_new,
+    }
+    if install:
+        command = [agents.jarvis_executable(), "--config", str(path.absolute()), "run", name]
+        env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home or Path.home())}
+        log = cfg.state_dir / "logs" / f"{name}.log"
+        try:
+            result.update(
+                jobs.install(name, spec.schedule, command, env, log, tz=cfg.timezone, **job_args)
+            )
+        except jobs.JobError as exc:
+            raise SetupError(str(exc)) from None
+        result["log"] = str(log)
+    result["next"] = [
+        f"jarvis run {name} --dry-run   (shows what a scheduled run would do)",
+        f"jarvis run {name}             (one real run now)",
+    ]
+    return result
+
+
 def set_mode(path: Path, mode: str) -> dict[str, Any]:
     cf = ConfigFile(path)
     cf.set_setting("mode", mode)
@@ -407,7 +520,9 @@ def secret(
 def _secret_help(cls, table) -> str:
     """Help from the preset this instance came from (matched on host), e.g. Gmail's app password page."""
     for p in cls.presets:
-        match = {k: v for k, v in p.values.items() if k == "host"}
+        match = {k: v for k, v in p.values.items() if k in ("host", "server")}
+        if not match and len(cls.presets) == 1:
+            return p.secret_help
         if match and all(table.get(k) == v for k, v in match.items()):
             return p.secret_help
     return ""

@@ -49,6 +49,7 @@ local model can follow the loop.
 | `jarvis setup check [instance]` | Contact instances |
 | `jarvis setup workflow <name> [--sources ...] [--since ...] [--until ...] [--deliver-to inst:dest]` | Workflow settings and where results go |
 | `jarvis setup deliver <name> --to <inst>:<dest> --file <store>` | A delivery on its own |
+| `jarvis setup schedule <workflow> --every 15m [--between 07:00-22:00] \| --at 10:00,14:00 [--days weekdays] [--agent pi] [--only-if-new] [--off]` | Run a workflow by itself: saves the schedule and installs a launchd, systemd or cron job |
 | `jarvis setup mode suggest\|act` | `act` moves mail for real |
 | `jarvis setup mcp [client]` | Registration commands, for doing it by hand |
 
@@ -76,6 +77,21 @@ App passwords:
 - Gmail: turn on 2-Step Verification, then https://myaccount.google.com/apppasswords
 - iCloud: https://account.apple.com → Sign-In and Security → App-Specific Passwords
 - Fastmail: Settings → Privacy & Security → Manage app passwords
+
+## Scheduled runs
+`jarvis setup schedule` installs one job per workflow, and the job only runs
+`jarvis run <workflow>`:
+- macOS: `~/Library/LaunchAgents/dev.jarvis.<workflow>.plist`
+- Linux: `~/.config/systemd/user/jarvis-<workflow>.{service,timer}`, in the
+  config's time zone, catching up after sleep. User timers run while you're
+  logged in; `loginctl enable-linger` keeps them running when you're not.
+- elsewhere: crontab lines tagged `# jarvis:<workflow>`; other lines are kept.
+
+`jarvis run <workflow>` takes a lock (runs never overlap), checks for new items
+first when `only_if_new` is set, starts the workflow's agent unattended, and
+records the run (`runs/` and `logs/` in the state folder). `--dry-run` shows the
+command without starting anything; `--force` runs even when nothing is new. The
+job keeps the `PATH` from when it was scheduled, so the agent is found.
 
 ## By hand
 Everything above works without an agent too:

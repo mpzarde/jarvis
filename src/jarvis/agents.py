@@ -32,6 +32,10 @@ class Agent:
     skills_dir: str  # ~ is expanded at use
     add: tuple[str, ...]  # command before "-- <jarvis serve>"
     get: tuple[str, ...] | None  # exits 0 if already registered; None: add replaces
+    # Unattended runs (`jarvis run`): <headless> [<model_flag> MODEL] PROMPT <headless_tail>
+    headless: tuple[str, ...] = ()
+    model_flag: str = "--model"
+    headless_tail: tuple[str, ...] = ()
 
     @property
     def skills_path(self) -> Path:
@@ -48,6 +52,9 @@ AGENTS: dict[str, Agent] = {
             "~/.claude/skills",
             ("claude", "mcp", "add", "--scope", "user", SERVER_NAME),
             ("claude", "mcp", "get", SERVER_NAME),
+            headless=("claude", "-p"),
+            # Unattended, nobody can approve a tool call: allow Jarvis's tools only.
+            headless_tail=("--allowedTools", f"mcp__{SERVER_NAME}"),
         ),
         Agent(
             "codex",
@@ -56,6 +63,8 @@ AGENTS: dict[str, Agent] = {
             "~/.agents/skills",
             ("codex", "mcp", "add", SERVER_NAME),
             ("codex", "mcp", "get", SERVER_NAME),
+            headless=("codex", "exec"),
+            model_flag="-m",
         ),
         Agent(
             "pi",
@@ -75,6 +84,7 @@ AGENTS: dict[str, Agent] = {
                 DESCRIPTION,
             ),
             None,
+            headless=("pi", "-p"),
         ),
     )
 }
@@ -90,10 +100,24 @@ def detect() -> list[Agent]:
     return [a for a in AGENTS.values() if shutil.which(a.binary)]
 
 
+def headless_command(name: str, prompt: str, model: str | None = None) -> list[str]:
+    """The command that runs an agent once, unattended, with a prompt."""
+    agent = AGENTS[name]
+    exe = shutil.which(agent.binary) or agent.binary
+    argv = [exe, *agent.headless[1:]]
+    if model:
+        argv += [agent.model_flag, model]
+    return [*argv, prompt, *agent.headless_tail]
+
+
+def jarvis_executable() -> str:
+    exe = shutil.which("jarvis") or sys.argv[0]
+    return str(Path(exe).absolute())
+
+
 def serve_command() -> list[str]:
     """How an agent starts the server: the installed `jarvis`, plus the config if not default."""
-    exe = shutil.which("jarvis") or sys.argv[0]
-    command = [str(Path(exe).absolute()), "serve"]
+    command = [jarvis_executable(), "serve"]
     if os.environ.get(CONFIG_ENV):
         command[1:1] = ["--config", str(Path(os.environ[CONFIG_ENV]).expanduser().absolute())]
     return command

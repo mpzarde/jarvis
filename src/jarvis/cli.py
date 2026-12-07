@@ -8,6 +8,7 @@ this command is for setup, checks and debugging. Setup commands print JSON.
     jarvis setup <action> ...    configure Jarvis (status, types, add, secret, workflow, ...)
     jarvis providers             check every provider (human-readable)
     jarvis call <tool> k=v ...   call one MCP tool by hand (k=@file, k:=json, or -)
+    jarvis run <workflow>        one unattended run, as its schedule starts it
 """
 
 from __future__ import annotations
@@ -134,6 +135,20 @@ def cmd_call(args) -> int:
     return 0
 
 
+def cmd_run(args) -> int:
+    from . import runs
+
+    try:
+        result = runs.run(
+            config_mod.load(_path(args)), args.workflow, force=args.force, dry_run=args.dry_run
+        )
+    except runs.RunError as exc:
+        _print({"ok": False, "error": str(exc)})
+        return 2
+    _print(result)
+    return 1 if result.get("ok") is False else 0
+
+
 def _ask(question: str) -> bool:
     answer = input(f"{question} [Y/n] ").strip().lower()
     return answer in ("", "y", "yes")
@@ -220,6 +235,20 @@ def cmd_setup(args) -> int:
         result = setup_mod.deliver(path, args.name, args.to or [], args.file or [])
     elif action == "mode":
         result = setup_mod.set_mode(path, args.mode)
+    elif action == "schedule":
+        result = setup_mod.schedule(
+            path,
+            args.name,
+            every=args.every,
+            at=args.at,
+            between=args.between,
+            days=args.days,
+            agent=args.agent,
+            model=args.model,
+            only_if_new=args.only_if_new,
+            off=args.off,
+            install=not args.no_install,
+        )
     elif action == "workflow":
         sources = (
             [x.strip() for x in args.sources.split(",") if x.strip()]
@@ -284,6 +313,22 @@ def _setup_parser(sub) -> None:
     s.add_argument("--until", help="window end, e.g. today")
     s.add_argument("--deliver-to", action="append", metavar="INSTANCE:DEST")
     s.add_argument("--file", action="append", metavar="STORE")
+    s = ss.add_parser("schedule", help="run a workflow on a schedule (installs an OS job)")
+    s.add_argument("name")
+    s.add_argument("--every", help="e.g. 15m or 2h")
+    s.add_argument("--at", help="times, e.g. 10:00,14:00,18:00")
+    s.add_argument("--between", help="with --every, whole hours, e.g. 07:00-22:00")
+    s.add_argument("--days", help="daily, weekdays, weekends or mon,wed,fri")
+    s.add_argument("--agent", help="the agent that runs it: claude, codex or pi")
+    s.add_argument("--model", help="model for the agent (empty removes it)")
+    s.add_argument(
+        "--only-if-new",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="skip the agent when nothing new arrived since the last run",
+    )
+    s.add_argument("--off", action="store_true", help="remove the schedule and its job")
+    s.add_argument("--no-install", action="store_true", help="save the schedule only")
     s = ss.add_parser("mode", help="suggest (nothing moves) or act")
     s.add_argument("mode", choices=config_mod.MODES)
     s = ss.add_parser("mcp", help="how to connect an agent to the server")
@@ -325,6 +370,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("tool")
     p.add_argument("arguments", nargs="*", help="key=value, key=@file, key:=json, {...} or -")
     p.set_defaults(fn=cmd_call)
+    p = sub.add_parser("run", help="one unattended run of a workflow (what its schedule calls)")
+    p.add_argument("workflow")
+    p.add_argument("--force", action="store_true", help="run even if nothing is new")
+    p.add_argument("--dry-run", action="store_true", help="check and show the command only")
+    p.set_defaults(fn=cmd_run)
     _setup_parser(sub)
 
     args = parser.parse_args(argv)

@@ -10,11 +10,13 @@ Layout (see config.example.toml):
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from . import schedule as schedule_mod
 from .categories import CATEGORIES
 from .secrets import SECRET_KEYS, is_ref, load_dotenv
 
@@ -23,6 +25,20 @@ DEFAULT_CONFIG = Path("~/.config/jarvis/config.toml")
 DEFAULT_STATE = Path("~/.local/share/jarvis")
 MODES = ("suggest", "act")
 SETTINGS = {"mode", "timezone", "state_dir", "skills_dir", "gather_timeout"}
+AGENT_NAMES = ("claude", "codex", "pi")  # agents.AGENTS; kept here to avoid an import cycle
+WORKFLOW_KEYS = {
+    "sources",
+    "since",
+    "until",
+    "deliver",
+    "schedule",
+    "agent",
+    "model",
+    "skill",
+    "only_if_new",
+    "timeout",
+}
+WORKFLOW_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
 
 class ConfigError(Exception):
@@ -58,9 +74,18 @@ class WorkflowSpec:
 
     name: str
     sources: list[str]  # categories ("mail") or instances ("mail.gmail"); empty = all inputs
-    since: str = "24h"
+    since: str = "24h"  # or "last": since the last successful scheduled run
     until: str = "today"
     deliver: str | None = None
+    schedule: schedule_mod.Schedule | None = None
+    agent: str | None = None  # which agent `jarvis run` starts: claude, codex, pi
+    model: str | None = None  # passed to the agent, e.g. a local model
+    skill: str = ""  # default: the workflow's name
+    only_if_new: bool = False  # `jarvis run` skips the agent when nothing new arrived
+    timeout: float = 1800.0
+
+    def __post_init__(self) -> None:
+        self.skill = self.skill or self.name
 
 
 @dataclass
@@ -168,15 +193,34 @@ def parse(data: dict[str, Any], path: Path) -> Config:
         deliver_name = spec.get("deliver")
         if deliver_name and deliver_name not in cfg.deliver:
             problems.append(f"{where} deliver {deliver_name!r} is not a [deliver.*] entry")
-        unknown = set(spec) - {"sources", "since", "until", "deliver", "schedule"}
+        if not WORKFLOW_NAME.match(name):
+            problems.append(f"{where} name must be lowercase letters, digits, - or _")
+        unknown = set(spec) - WORKFLOW_KEYS
         if unknown:
             problems.append(f"{where} unknown keys {sorted(unknown)}")
+        schedule = None
+        if "schedule" in spec:
+            try:
+                schedule = schedule_mod.parse(dict(spec["schedule"]))
+            except schedule_mod.ScheduleError as exc:
+                problems.append(f"{where} schedule: {exc}")
+            except (TypeError, ValueError):
+                problems.append(f"{where} schedule must be a table")
+        agent = spec.get("agent")
+        if agent is not None and agent not in AGENT_NAMES:
+            problems.append(f"{where} agent must be one of {AGENT_NAMES}, got {agent!r}")
         cfg.workflows[name] = WorkflowSpec(
             name,
             sources,
             spec.get("since", "24h"),
             spec.get("until", "today"),
             deliver_name,
+            schedule=schedule,
+            agent=agent,
+            model=spec.get("model"),
+            skill=spec.get("skill", ""),
+            only_if_new=bool(spec.get("only_if_new", False)),
+            timeout=float(spec.get("timeout", 1800)),
         )
 
     if problems:
