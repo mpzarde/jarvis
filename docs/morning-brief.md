@@ -14,7 +14,7 @@ your agent "help me set up my morning brief" (the `morning` skill).
 3. **Delegate to agents:** two or three items an agent could take this morning,
    each with a ready-to-paste prompt for whichever agent you use.
 4. **Deliver the digest** by email and/or Discord, and file a copy in the store
-   (local folder, later knowhow) so the next run can see what was planned and what
+   (a local folder) so the next run can see what was planned and what
    is still open.
 
 ## Setting it up

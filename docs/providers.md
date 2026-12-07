@@ -16,7 +16,7 @@ categories, never about providers.
 | `todo` | in, write | list, read, later add and complete | task | Text files (`folder`), Todoist (`todoist`), Apple Reminders (`eventkit`, Mac only), any tool via `command` |
 | `notes` | in | list, read, search | note | TBD (Apple Notes, Obsidian folder, ...) |
 | `messenger` | in, out | list, read, send | message | Discord (bot) |
-| `store` | write, read | put, get, search | entry | local Markdown folder first, then knowhow (`command`) |
+| `store` | write, read | put, get, search | entry | local Markdown folder (`folder`); other stores later |
 
 - **In** categories feed the brief. Their items come back from `gather`.
 - **Out** categories deliver results (a provider may also be read-only). `send` only reaches destinations named in the
@@ -100,11 +100,6 @@ destinations = { me = "dm:<your user id>" }
 [store.local]
 type = "folder"
 path = "~/.local/share/jarvis/store"
-
-[store.knowhow]
-type = "command"
-put = ["knowhow", "add", "--stdin"]
-enabled = false
 
 # --- Where results go ---
 [deliver.morning]
@@ -194,7 +189,7 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 | `eventkit` | calendar, todo | EventKit through pyobjc | macOS only, optional |
 
 `command` is the escape hatch. Any script that speaks a category's JSON becomes a
-provider without changes to Jarvis. That's how knowhow can plug in as a store.
+provider without changes to Jarvis.
 
 How to add a type, a category or a command provider: [extending.md](extending.md).
 Built so far: `imap`, `folder` (store), `command`.
