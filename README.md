@@ -58,6 +58,7 @@ with `jarvis connect claude|codex|pi`, or print a skill with `jarvis --skill`.
 | `read` | Full detail for one item |
 | `act` | `archive` / `junk` mail, `complete` to-dos; refused unless mode is `act`; logged |
 | `add_todo` | Add a to-do (never a duplicate); allowed in suggest mode because it only adds |
+| `draft_reply` | Reply to a message's sender, saved as a draft for you to send; sent directly only if you allow it and have written to them before |
 | `store_get`, `store_search`, `store_put` | Jarvis's memory; old versions kept |
 | `deliver` | Send a result to configured destinations only (mail, Discord, push), and file it |
 
@@ -73,6 +74,11 @@ built for small models too: few coarse tools and plain JSON.
 - Suggest mode by default: Jarvis lists what it would move and moves nothing.
 - `deliver` only reaches destinations you configured. The model never picks a
   recipient.
+- Replies go only to the sender of the original message, and land in your
+  Drafts folder. Sending directly is off by default; when you turn it on
+  (`replies = "send_known"`), it still needs act mode and someone you've written
+  to before, never happens in unattended runs, and never answers a message whose
+  Reply-To differs from its sender or that came from an automated sender.
 - Secrets live in the OS keyring (or a private `.env`), never in the config,
   the chat or a command line.
 - Supported APIs only: no private APIs, no scraping, no main account passwords.

@@ -124,6 +124,28 @@ def build(jarvis: Jarvis) -> MCPServer:
         """Add a to-do. Never duplicates an open one with the same source or title."""
         return jarvis.add_todo(title, due, notes, source, provider)
 
+    @mcp.tool(annotations=ToolAnnotations(destructive_hint=False, open_world_hint=True))
+    @_agent_errors
+    def draft_reply(
+        provider: Annotated[
+            str, Field(description="Mail provider of the message, e.g. mail.gmail")
+        ],
+        id: Annotated[str, Field(description="The message's id from gather")],
+        body: Annotated[
+            str, Field(description="The reply text only; the original is quoted below it")
+        ],
+        send: Annotated[
+            bool,
+            Field(
+                description="true only when the user asked to send this reply now; Jarvis may "
+                "still save it as a draft, and says why"
+            ),
+        ] = False,
+    ) -> dict[str, Any]:
+        """Reply to a message's sender (never anyone else). Saved as a draft in the user's
+        mailbox for them to review and send, unless sending is allowed for it."""
+        return jarvis.draft_reply(provider, id, body, send)
+
     @mcp.tool(annotations=READ_ONLY)
     @_agent_errors
     def store_get(

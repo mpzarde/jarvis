@@ -165,6 +165,20 @@ class Creator(Provider):
         """Add an item. Return {"id", "created": bool, ...}."""
 
 
+class Replier(Provider):
+    """Mail providers that can answer a message (draft_reply). Optional, like Sender.
+
+    The recipient always comes from the original message (Reply-To or From),
+    never from the agent. A reply is saved as a draft unless `may_send` is true
+    and the provider's own checks pass (e.g. the user has written to that address
+    before). Nothing is deleted.
+    """
+
+    @abstractmethod
+    def reply(self, item_id: str, body: str, may_send: bool, why_not: str) -> dict[str, Any]:
+        """Draft (or send) a reply. Return {"action": "drafted"|"sent", "to", "subject", ...}."""
+
+
 class Store(Provider):
     """Jarvis's memory: Markdown entries addressed by key (e.g. morning/latest)."""
 

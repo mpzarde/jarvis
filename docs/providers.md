@@ -11,7 +11,7 @@ categories, never about providers.
 ## Categories
 | Category | Direction | Operations | Item | Providers (planned) |
 |---|---|---|---|---|
-| `mail` | in, out | list, read, archive, junk, send | message | Gmail and iCloud (`imap`), Outlook (`graph`) |
+| `mail` | in, out | list, read, archive, junk, send, reply (draft) | message | Gmail and iCloud (`imap`), Outlook (`graph`) |
 | `calendar` | in | list, read | event | iCloud (`caldav`), Outlook (`graph` or `ics`) |
 | `todo` | in, write | list, read, add, complete | task | JSON or Markdown file (`todofile`), Todoist (`todoist`), Apple Reminders (`eventkit`, Mac only), any tool via `command` |
 | `notes` | in | list, read, search | note | TBD (Apple Notes, Obsidian folder, ...) |
@@ -129,6 +129,7 @@ tools. It doesn't get one tool per provider:
 | `read(provider, id)` | Full detail for one item |
 | `act(provider, action, ids)` | `archive`, `junk`, `complete`. Refuses unless `mode = "act"` |
 | `store_get / store_search / store_put` | Read and write Jarvis's memory |
+| `draft_reply(provider, id, body, send)` | Reply to a message's sender: a draft in the mailbox, or sent if `send`, act mode, the provider's `replies = "send_known"`, an attended session and a known correspondent all allow it |
 | `add_todo(title, due, notes, source)` | Add a to-do to the first list that can take one; never duplicates; not gated by mode (it only adds) |
 | `deliver(name, subject, body)` | Send a result to the destinations set in `[deliver.<name>]`, and file it in the store |
 
@@ -180,7 +181,7 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 
 | Type | Serves | How | Platform |
 |---|---|---|---|
-| `imap` | mail | IMAP + SMTP, app password | any |
+| `imap` | mail | IMAP + SMTP, app password; replies drafted with IMAP APPEND | any |
 | `caldav` | calendar (todo where the server allows) | CalDAV | any |
 | `ics` | calendar | Fetch a published `.ics` URL, read-only | any |
 | `graph` | mail, calendar, todo | Microsoft Graph, OAuth device-code login | any |

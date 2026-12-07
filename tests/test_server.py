@@ -13,6 +13,7 @@ TOOLS = {
     "read",
     "act",
     "add_todo",
+    "draft_reply",
     "store_get",
     "store_search",
     "store_put",

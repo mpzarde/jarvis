@@ -1,6 +1,6 @@
 ---
 name: jarvis
-description: Install, set up, check and use Jarvis, a personal assistant MCP server for the user's mail, calendars, to-dos, notes, messages, notifications and memory. Use when the user asks to install or configure Jarvis, add or fix an account or source, set up notifications, schedule a workflow, or check that Jarvis works.
+description: Install, set up, check and use Jarvis, a personal assistant MCP server for the user's mail, calendars, to-dos, notes, messages, notifications and memory. Use when the user asks to install or configure Jarvis, add or fix an account or source, set up notifications, schedule a workflow, reply to an email, or check that Jarvis works.
 ---
 
 # Jarvis
@@ -113,6 +113,23 @@ Turn what the user says into flags: "every 15 minutes" is `--every 15m`; "at 10,
 workflow must exist first (its skill sets it up). `jarvis setup status` shows
 each schedule, whether its job is installed and its recent runs; logs are in
 the state folder under `logs/`.
+
+## 7. Replying to mail
+When the user says "reply to Pat, tell them ...":
+1. Find the message: `gather` with `categories: ["mail"]` (widen `since`, e.g.
+   `7d`, if needed) and pick the one from that person. If several fit, ask.
+2. Write the reply in the user's voice: only what they asked to say, short,
+   no signature unless they have one. Show it if anything is unclear.
+3. Call `draft_reply` with the provider, the message id and the text. Set
+   `send: true` only if the user asked to send it, not just to reply.
+4. Report what happened. `action: "drafted"` means it waits in their Drafts
+   folder, addressed and threaded; pass on `tell_user` and `why_draft`.
+   `action: "sent"` means it went out.
+
+The recipient is always the original sender; Jarvis can't reply to anyone else
+and can't attach or forward files. Replies are drafts unless the user turned on
+sending for that account (`jarvis setup set mail.<name> replies=send_known`),
+Jarvis is in act mode, and they've written to that person before.
 
 ## Using the tools from a shell
 Agents normally call Jarvis's MCP tools directly. If they are not available,

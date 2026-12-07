@@ -7,12 +7,19 @@ Options (provider or linked account):
     inbox = "INBOX"
     archive, junk           folders to move into, e.g. "[Gmail]/All Mail", "[Gmail]/Spam"
     destinations            { me = "you@example.com" }: the only addresses `send` reaches
+    drafts, sent            folders for replies; found from SPECIAL-USE flags if unset
+    replies = "draft"       "draft": replies are always drafts; "send_known": a reply to
+                            someone you've written to before may be sent (act mode only)
+    sent_copy               save sent replies to the Sent folder (Gmail does it itself)
     max_items = 200         newest messages considered per gather
     max_fetch_bytes = 262144  larger messages are listed from headers only
 
 Reading never changes anything: it uses BODY.PEEK, so messages stay unread.
 Moving labels the message "jarvis" first (Gmail label or IMAP keyword) so Jarvis's
 moves can be found and undone. Nothing is ever deleted or expunged.
+
+Replies go to the original's Reply-To or From, never to an address the agent
+picks, and become drafts unless every check for sending passes.
 
 Item ids are "<uidvalidity>.<uid>" so a stale id can never hit the wrong message.
 """
@@ -22,15 +29,16 @@ from __future__ import annotations
 import imaplib
 import re
 import smtplib
+import time
 from contextlib import contextmanager, suppress
 from datetime import datetime, timedelta
 from email import message_from_bytes, policy
 from email.message import EmailMessage, Message
-from email.utils import formatdate, getaddresses, make_msgid, parsedate_to_datetime
+from email.utils import formataddr, formatdate, getaddresses, make_msgid, parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import Any
 
-from ..categories import ProviderError, Sender, Source
+from ..categories import ProviderError, Replier, Sender, Source
 from ..contract import Field, Preset
 from ..items import Item
 from ..registry import provider_type
@@ -238,11 +246,66 @@ def suggest_folders(folders: list[dict[str, Any]]) -> dict[str, str]:
     out = {}
     archive = by_flag("\\Archive", "\\All") or by_name("Archive", "Archives")
     junk = by_flag("\\Junk") or by_name("Junk", "Spam", "Junk E-mail", "Junk Email", "Bulk Mail")
-    if archive:
-        out["archive"] = archive
-    if junk:
-        out["junk"] = junk
+    drafts = by_flag("\\Drafts") or by_name("Drafts", "[Gmail]/Drafts", "Draft")
+    sent = by_flag("\\Sent") or by_name("Sent", "Sent Messages", "Sent Items", "Sent Mail")
+    for key, value in (("archive", archive), ("junk", junk), ("drafts", drafts), ("sent", sent)):
+        if value:
+            out[key] = value
     return out
+
+
+QUOTE_CHARS = 4000
+_AUTOMATED = re.compile(r"^(no-?reply|do-?not-?reply|mailer-daemon|notifications?|bounce)", re.I)
+
+
+def build_reply(raw: bytes, body: str, from_addr: str) -> tuple[EmailMessage, dict[str, Any]]:
+    """A reply to one message, and facts for deciding whether it may be sent.
+
+    The recipient is the original's Reply-To, else its From: only that one
+    address, no reply-all. The subject gets "Re:", the threading headers are set
+    and the original is quoted below the new text.
+    """
+    original = message_from_bytes(raw, policy=policy.default)
+    senders = [a for _, a in getaddresses([str(original.get("From", ""))]) if "@" in a]
+    reply_to = [(n, a) for n, a in getaddresses([str(original.get("Reply-To", ""))]) if "@" in a]
+    named = (
+        reply_to[:1]
+        or [(n, a) for n, a in getaddresses([str(original.get("From", ""))]) if "@" in a][:1]
+    )
+    if not named:
+        raise ProviderError("the message has no sender address to reply to")
+    name, address = named[0]
+
+    subject = str(original.get("Subject", "")).strip()
+    if not re.match(r"(?i)re\s*:", subject):
+        subject = f"Re: {subject}" if subject else "Re:"
+    parsed = parse_message(raw)
+    quoted = "\n".join(
+        f"> {line}" if line else ">" for line in parsed["text"][:QUOTE_CHARS].splitlines()
+    )
+    intro = f"On {original.get('Date', 'an earlier date')}, {original.get('From', address)} wrote:"
+
+    msg = EmailMessage()
+    msg["From"] = from_addr
+    msg["To"] = formataddr((name, address))
+    msg["Subject"] = subject
+    msg["Date"] = formatdate(localtime=True)
+    msg["Message-ID"] = make_msgid(domain=from_addr.partition("@")[2] or None)
+    message_id = str(original.get("Message-ID", "")).strip()
+    if message_id:
+        msg["In-Reply-To"] = message_id
+        references = f"{original.get('References', '')} {message_id}".split()
+        msg["References"] = " ".join(references[-20:])
+    msg["X-Jarvis"] = "reply"
+    msg.set_content(f"{body.rstrip()}\n\n{intro}\n{quoted}\n")
+
+    facts = {
+        "to": address,
+        "subject": subject,
+        "reply_to_differs": bool(reply_to) and address.lower() not in {a.lower() for a in senders},
+        "automated": parsed["bulk"] or bool(_AUTOMATED.match(address.partition("@")[0])),
+    }
+    return msg, facts
 
 
 def quote_mailbox(name: str) -> str:
@@ -253,7 +316,7 @@ def quote_mailbox(name: str) -> str:
 
 
 @provider_type("imap", categories={"mail"})
-class ImapMail(Source, Sender):
+class ImapMail(Source, Sender, Replier):
     """Mail over IMAP (read, archive, junk) and SMTP (send). Gmail, iCloud, Fastmail, any IMAP host."""
 
     actions = ("archive", "junk")
@@ -282,6 +345,22 @@ class ImapMail(Source, Sender):
             kind="map",
             example={"me": "you@example.com"},
         ),
+        Field("drafts", "Folder replies are drafted in; found if unset", example="Drafts"),
+        Field("sent", "Sent folder, to check who you've written to; found if unset"),
+        Field(
+            "replies",
+            "draft: replies are always drafts. send_known: a reply to someone you've "
+            "written to before is sent (act mode, never in unattended runs)",
+            kind="choice",
+            choices=("draft", "send_known"),
+            default="draft",
+        ),
+        Field(
+            "sent_copy",
+            "Save sent replies in the Sent folder (the Gmail preset turns this off: Gmail does it)",
+            kind="bool",
+            default=True,
+        ),
         Field("max_items", "Newest messages considered per gather", kind="int", default=200),
         Field(
             "max_fetch_bytes",
@@ -294,14 +373,28 @@ class ImapMail(Source, Sender):
         Preset(
             "gmail",
             "Gmail / Google Workspace",
-            {"host": "imap.gmail.com", "archive": "[Gmail]/All Mail", "junk": "[Gmail]/Spam"},
+            {
+                "host": "imap.gmail.com",
+                "archive": "[Gmail]/All Mail",
+                "junk": "[Gmail]/Spam",
+                "drafts": "[Gmail]/Drafts",
+                "sent": "[Gmail]/Sent Mail",
+                "sent_copy": False,
+            },
             "Gmail app password: turn on 2-Step Verification, then create one at "
             "https://myaccount.google.com/apppasswords",
         ),
         Preset(
             "icloud",
             "iCloud Mail",
-            {"host": "imap.mail.me.com", "smtp_port": 587, "archive": "Archive", "junk": "Junk"},
+            {
+                "host": "imap.mail.me.com",
+                "smtp_port": 587,
+                "archive": "Archive",
+                "junk": "Junk",
+                "drafts": "Drafts",
+                "sent": "Sent Messages",
+            },
             "iCloud app-specific password: https://account.apple.com -> Sign-In and Security "
             "-> App-Specific Passwords",
         ),
@@ -313,6 +406,8 @@ class ImapMail(Source, Sender):
                 "smtp_host": "smtp.fastmail.com",
                 "archive": "Archive",
                 "junk": "Spam",
+                "drafts": "Drafts",
+                "sent": "Sent",
             },
             "Fastmail app password: Settings -> Privacy & Security -> Manage app passwords",
         ),
@@ -494,19 +589,10 @@ class ImapMail(Source, Sender):
             typ, _ = conn.uid("STORE", uid, "+FLAGS", f"({LABEL})")
         return typ == "OK"
 
-    def send(self, destination: str, subject: str, body: str) -> dict[str, Any]:
-        to = self.destination(destination)
+    def _smtp(self, msg: EmailMessage) -> None:
         user = self.require("user")
         host = self.option("smtp_host") or str(self.require("host")).replace("imap", "smtp", 1)
         port = int(self.option("smtp_port", 465))
-        msg = EmailMessage()
-        msg["From"] = user
-        msg["To"] = to
-        msg["Subject"] = subject
-        msg["Date"] = formatdate(localtime=True)
-        msg["Message-ID"] = make_msgid(domain=user.partition("@")[2] or None)
-        msg["X-Jarvis"] = "deliver"
-        msg.set_content(body)
         try:
             if port == 465:
                 server = smtplib.SMTP_SSL(host, port, timeout=30)
@@ -518,7 +604,94 @@ class ImapMail(Source, Sender):
                 server.send_message(msg)
         except (OSError, smtplib.SMTPException) as exc:
             raise ProviderError(f"{self.name}: send failed: {exc}") from None
+
+    def send(self, destination: str, subject: str, body: str) -> dict[str, Any]:
+        to = self.destination(destination)
+        user = self.require("user")
+        msg = EmailMessage()
+        msg["From"] = user
+        msg["To"] = to
+        msg["Subject"] = subject
+        msg["Date"] = formatdate(localtime=True)
+        msg["Message-ID"] = make_msgid(domain=user.partition("@")[2] or None)
+        msg["X-Jarvis"] = "deliver"
+        msg.set_content(body)
+        self._smtp(msg)
         return {"destination": destination, "address_count": len(getaddresses([to]))}
+
+    # ----- replies -----------------------------------------------------------
+
+    def _folder(self, conn, key: str) -> str:
+        """The drafts or sent folder: configured, else found from the server's folder list."""
+        configured = self.option(key)
+        if configured:
+            return str(configured)
+        typ, data = conn.list()
+        found = suggest_folders(parse_list(data)) if typ == "OK" else {}
+        if key not in found:
+            raise ProviderError(
+                f"{self.name}: no {key} folder found; set one with "
+                f"jarvis setup set {self.name} {key}=<folder>"
+            )
+        return found[key]
+
+    def _written_to(self, conn, address: str) -> bool:
+        """Whether the Sent folder holds a message to this address."""
+        sent = self._folder(conn, "sent")
+        typ, _ = conn.select(quote_mailbox(sent), readonly=True)
+        if typ != "OK":
+            raise ProviderError(f"{self.name}: cannot open {sent}")
+        typ, data = conn.uid("SEARCH", None, "TO", quote_mailbox(address))
+        return typ == "OK" and bool(data and data[0] and data[0].split())
+
+    def _append(self, conn, folder: str, msg: EmailMessage, flags: str) -> None:
+        typ, data = conn.append(
+            quote_mailbox(folder),
+            flags,
+            imaplib.Time2Internaldate(time.time()),
+            msg.as_bytes(policy=policy.SMTP),
+        )
+        if typ != "OK":
+            raise ProviderError(f"{self.name}: could not save to {folder}: {data}")
+
+    def reply(self, item_id: str, body: str, may_send: bool, why_not: str) -> dict[str, Any]:
+        user = self.require("user")
+        with self._imap() as conn:
+            validity = self._select(conn, readonly=True)
+            uid = self._uid(item_id, validity)
+            typ, data = conn.uid("FETCH", uid, "(UID BODY.PEEK[])")
+            fetched = parse_fetch(data) if typ == "OK" else []
+            if not fetched or fetched[0]["literal"] is None:
+                raise ProviderError(
+                    f"{self.name}: no message {item_id!r} in the inbox (moved? gather again)"
+                )
+            msg, facts = build_reply(fetched[0]["literal"], body, user)
+            result = {"to": facts["to"], "subject": facts["subject"]}
+
+            if may_send:
+                if facts["reply_to_differs"]:
+                    why_not = "its Reply-To differs from its sender, a common phishing trick"
+                elif facts["automated"]:
+                    why_not = "it came from an automated sender"
+                elif not self._written_to(conn, facts["to"]):
+                    why_not = f"you haven't written to {facts['to']} before"
+                else:
+                    why_not = ""
+            if not why_not:
+                self._smtp(msg)
+                if self.option("sent_copy", True):
+                    with suppress(ProviderError):  # sent either way; the copy is a courtesy
+                        self._append(conn, self._folder(conn, "sent"), msg, "(\\Seen)")
+                return {"action": "sent", **result}
+            drafts = self._folder(conn, "drafts")
+            self._append(conn, drafts, msg, "(\\Draft \\Seen)")
+        return {
+            "action": "drafted",
+            **result,
+            "folder": drafts,
+            "why_draft": why_not,
+            "tell_user": f"A reply to {facts['to']} is in {drafts}; review it and press Send.",
+        }
 
 
 def _as_records(data: list[Any]) -> list[Any]:

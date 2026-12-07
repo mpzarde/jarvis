@@ -9,6 +9,7 @@ Safety rules live here, not in prompts:
 from __future__ import annotations
 
 import json
+import os
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime
 from typing import Any
@@ -21,6 +22,7 @@ from .categories import (
     Context,
     Creator,
     Provider,
+    Replier,
     Sender,
     Source,
     Store,
@@ -29,6 +31,7 @@ from .config import Config, ProviderSpec
 from .timeutil import window
 
 MAX_CONTEXT_CHARS = 12_000
+UNATTENDED_ENV = "JARVIS_UNATTENDED"  # set by `jarvis run` for the agent it starts
 
 PAST = {"archive": "archived", "junk": "junked", "complete": "completed"}
 
@@ -299,6 +302,38 @@ class Jarvis:
             raise JarvisError(f"{target.name}: {_describe(exc)}") from exc
         self._log({"op": "add_todo", "provider": target.name, "title": title, **result})
         return {"provider": target.name, **result}
+
+    # ----- replying ---------------------------------------------------------
+
+    def draft_reply(
+        self, provider: str, item_id: str, body: str, send: bool = False
+    ) -> dict[str, Any]:
+        """Reply to one message, to its sender. A draft unless every rule allows sending.
+
+        Sending needs all of: the agent asked (`send`), mode is act, the provider
+        allows it (replies = "send_known"), this isn't an unattended run, and the
+        provider's own checks (the user has written to that address before, ...).
+        """
+        replier: Replier = self._get(provider, Replier)
+        if not body.strip():
+            raise JarvisError("body is empty")
+        setting = replier.option("replies", "draft")
+        if not send:
+            why_not = "a draft was asked for"
+        elif os.environ.get(UNATTENDED_ENV):
+            why_not = "unattended runs only draft replies"
+        elif self.config.mode != "act":
+            why_not = f"mode is {self.config.mode!r}: replies are drafts"
+        elif setting != "send_known":
+            why_not = f'{provider} drafts every reply (replies = "{setting}")'
+        else:
+            why_not = ""
+        try:
+            result = replier.reply(item_id, body, not why_not, why_not)
+        except Exception as exc:
+            raise JarvisError(f"{provider}: {_describe(exc)}") from exc
+        self._log({"op": "reply", "provider": provider, "id": item_id, **result})
+        return {"provider": provider, "id": item_id, **result}
 
     # ----- memory ----------------------------------------------------------
 

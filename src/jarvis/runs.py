@@ -121,6 +121,8 @@ def _run_agent(argv: list[str], log: Path, timeout: float) -> int:
         try:
             return subprocess.run(
                 argv,
+                # The agent's Jarvis server inherits this and never sends replies.
+                env={**os.environ, "JARVIS_UNATTENDED": "1"},
                 stdout=out,
                 stderr=subprocess.STDOUT,
                 stdin=subprocess.DEVNULL,
