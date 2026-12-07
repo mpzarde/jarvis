@@ -97,7 +97,8 @@ built for small models too: few coarse tools and plain JSON.
 ## Docs
 - [docs/setup.md](docs/setup.md): setup commands, secrets, connecting agents
 - [docs/providers.md](docs/providers.md): categories, provider types, config
-- [docs/morning-brief.md](docs/morning-brief.md): the morning brief
+- [docs/workflows.md](docs/workflows.md): the morning brief, mail checks and schedules
+- [docs/roadmap.md](docs/roadmap.md): what's next
 - [docs/extending.md](docs/extending.md): adding providers, categories, tools
 
 ## Development

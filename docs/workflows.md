@@ -1,10 +1,18 @@
-# Morning brief
+# Workflows
 
-Every weekday morning an agent reads your mail, calendars, to-dos and open
-work, cleans up the inbox, and sends you a plan for the day. Set it up by asking
-your agent "help me set up my morning brief" (the `morning` skill).
+A workflow is a job an agent does with Jarvis's tools, described by a skill:
+- **Morning brief** (`morning` skill): every morning an agent reads your mail,
+  calendars, to-dos and open work, cleans up the inbox, and sends you a plan
+  for the day. Ask your agent "help me set up my morning brief".
+- **Mail check** (`mail-check` skill): "check my email" now, or every 15
+  minutes, with a notification only when something matters. See
+  [Mail checks](#mail-checks).
 
-## What it does
+Each workflow keeps its settings in `[workflow.<name>]` and your preferences in
+Jarvis's store. Sources are listed in [providers.md](providers.md); upcoming
+work is in [roadmap.md](roadmap.md).
+
+## The morning brief
 1. **Triage mail** across Gmail, iCloud and later Outlook.
    - Junk goes to the provider's junk folder.
    - Unimportant mail gets archived.
@@ -15,9 +23,10 @@ your agent "help me set up my morning brief" (the `morning` skill).
    each with a ready-to-paste prompt for whichever agent you use.
 4. **Deliver the digest** by email and/or Discord, and file a copy in the store
    (a local folder) so the next run can see what was planned and what
-   is still open.
+   is still open. It can also go out as a push notification (`notify`, e.g.
+   ntfy) or a Discord message, though a full brief reads better by mail.
 
-## Setting it up
+## Setting up the brief
 Ask your agent "help me set up my morning brief". The `morning` skill interviews
 you and saves two things:
 - **Settings** in `[workflow.morning]`: which sources feed it (categories such
@@ -43,7 +52,7 @@ Each run calls `gather(workflow="morning")`, which returns the items plus those
 settings, both sets of preferences, yesterday's brief and what other workflows
 found most recently.
 
-## Safety
+## Safety (all workflows)
 - "Delete" = archive. "Spam" = move to the provider's junk folder. Never hard-delete.
 - Suggest mode (the default): no mail is moved. The digest lists what it *would*
   have archived or junked so you can check its judgment. Switch with
@@ -61,21 +70,7 @@ found most recently.
 
 IMAP folders are found automatically by `jarvis setup discover`.
 
-## Sources
-See [providers.md](providers.md).
-- **mail:** any IMAP account (Gmail, iCloud, Fastmail, ...). Outlook through
-  Microsoft Graph is planned. Calendar invites in mail count as events.
-- **calendar:** CalDAV (iCloud and others) and Outlook through Graph or a
-  published ICS link are planned.
-- **todo:** a JSON or Markdown file (`todofile`), or any JSON-printing tool
-  through `command`. Todoist and Apple Reminders (macOS only) are planned.
-- **messenger:** Discord channels through a bot (`discord`).
-- **notes:** planned.
-
-The brief can also go out as a push notification (`notify`, e.g. ntfy) or a
-Discord message, though a full brief reads better by mail.
-
-## Running it every morning
+## Running it on a schedule
 ```sh
 jarvis setup schedule morning --at 07:30 --days weekdays --agent pi
 ```
@@ -108,10 +103,3 @@ that should behave differently at some times ("at 18:00 send a summary even if
 nothing is urgent") says so in `mail-check/preferences`; each run knows its
 scheduled time. Differences Jarvis enforces (sources, destination, agent) make a
 separate workflow.
-
-## Roadmap
-1. Tune the morning skill in suggest mode, against a cloud model and a small local model.
-2. `caldav` calendars, more to-do providers (`todoist`, `eventkit`).
-3. Act mode, once suggest mode has earned trust.
-4. Outlook (Microsoft Graph).
-5. HTTP transport so agents on other machines can use one Jarvis server.
