@@ -33,7 +33,7 @@ short.
    once it acts for real. Switching to act is a separate decision for later
    (`jarvis setup mode act`).
 5. **Delegation.** Ask what kinds of work they are happy to hand to agents, and
-   which agent tool they use (for example herdr). The brief suggests two or three
+   which agent they hand work to. The brief suggests two or three
    such items each day, with a ready-to-paste prompt.
 6. **Where the brief goes.** Email to themselves, a messenger, or only the store.
    The destination must be a named destination of a configured instance (e.g.

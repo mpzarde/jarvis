@@ -12,7 +12,7 @@ your agent "help me set up my morning brief" (the `morning` skill).
      by when, and a suggested next step.
 2. **Today's must-dos**, taken from calendar events, deadlines in mail and to-dos.
 3. **Delegate to agents:** two or three items an agent could take this morning,
-   each with a ready-to-paste prompt for herdr. Track how many are delegated per day.
+   each with a ready-to-paste prompt for whichever agent you use.
 4. **Deliver the digest** by email and/or Discord, and file a copy in the store
    (local folder, later knowhow) so the next run can see what was planned and what
    is still open.
