@@ -71,10 +71,10 @@ See [providers.md](providers.md).
 ## Running it every morning
 Planned: `jarvis setup schedule morning` will install a launchd (macOS) or
 systemd (Linux) timer that runs the brief with your agent of choice, for example
-pi against a local model. Until then, ask your agent to "run my morning brief".
+Claude Code on your Claude plan or pi against a local model. Until then, ask your agent to "run my morning brief".
 
 ## Roadmap
-1. Tune the morning skill against a local model in suggest mode.
+1. Tune the morning skill in suggest mode, against a cloud model and a small local model.
 2. `caldav` calendars, to-do providers (`folder` text files, `todoist`,
    `eventkit`), `discord` messenger.
 3. Scheduled runs, then act mode.

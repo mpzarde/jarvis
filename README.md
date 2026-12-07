@@ -5,8 +5,9 @@ that gives Claude Code, Codex, pi or any MCP client your mail, calendars, to-dos
 notes, messages and its own memory as a few coarse tools. Workflows such as a
 **morning brief** are skills on top: plain instructions any agent can follow.
 
-It runs on your machine, works with a local model, never deletes anything, and
-starts in suggest-only mode.
+Jarvis runs on your machine and works with whatever model your agent uses: a
+cloud plan such as Claude Max, or a local model. It never deletes anything, and
+it starts in suggest-only mode.
 
 ## Quick start
 ```sh
@@ -51,6 +52,13 @@ with `jarvis connect claude|codex|pi`, or print a skill with `jarvis --skill`.
 | `act` | `archive` / `junk`; refused unless mode is `act`; every action logged |
 | `store_get`, `store_search`, `store_put` | Jarvis's memory; old versions kept |
 | `deliver` | Send a result to configured destinations only, and file it |
+
+## Choosing a model
+Any model your agent supports works. The trade-off is privacy: Jarvis hands your
+mail, calendar and to-do content to the agent, so with a cloud model that content
+goes to the model provider, under your plan's terms. A local model (for example
+through pi or any OpenAI-compatible server) keeps it on your machine. Jarvis is
+built for small models too: few coarse tools and plain JSON.
 
 ## Safety
 - Nothing is deleted. "Delete" means archive, "spam" means the junk folder.

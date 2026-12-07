@@ -12,8 +12,10 @@ skills such as `morning` decide what to do with them. See `README.md`.
 - **Cross-agent.** Skills are plain instructions with only `name` and
   `description` frontmatter. They work in Claude Code, Codex, pi and other
   agents. The server also offers each skill as an MCP prompt.
-- **Local first.** Personal mail and calendar content should go to a local model.
-  A cloud model only gets content when the user opts in.
+- **Any model, local-friendly.** Jarvis runs on the user's machine and works with
+  any agent and model, cloud (e.g. a Claude Max plan) or local. A local model is
+  recommended, not required, for keeping mail and calendar content on the
+  machine. Design for small local models so both work.
 - **Nothing is destroyed.** Archive instead of delete, junk folder instead of
   spam reports. Overwrites keep the old version. New actions start gated by
   suggest mode.
