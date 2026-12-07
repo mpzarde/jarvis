@@ -13,7 +13,7 @@ categories, never about providers.
 |---|---|---|---|---|
 | `mail` | in, out | list, read, archive, junk, send | message | Gmail and iCloud (`imap`), Outlook (`graph`) |
 | `calendar` | in | list, read | event | iCloud (`caldav`), Outlook (`graph` or `ics`) |
-| `todo` | in, write | list, read, later add and complete | task | Text files (`folder`), Todoist (`todoist`), Apple Reminders (`eventkit`, Mac only), handoff notes (`command`) |
+| `todo` | in, write | list, read, later add and complete | task | Text files (`folder`), Todoist (`todoist`), Apple Reminders (`eventkit`, Mac only), any tool via `command` |
 | `notes` | in | list, read, search | note | TBD (Apple Notes, Obsidian folder, ...) |
 | `messenger` | in, out | list, read, send | message | Discord (bot) |
 | `store` | write, read | put, get, search | entry | local Markdown folder first, then knowhow (`command`) |
@@ -91,11 +91,6 @@ enabled = false
 type = "eventkit"                            # macOS only; skipped elsewhere
 lists = ["*"]
 enabled = false
-
-[todo.handoff]
-type = "command"
-command = ["handoff", "list", "--open", "--json"]
-meta = { delegable = true }
 
 [messenger.discord]
 type = "discord"
@@ -199,7 +194,7 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 | `eventkit` | calendar, todo | EventKit through pyobjc | macOS only, optional |
 
 `command` is the escape hatch. Any script that speaks a category's JSON becomes a
-provider without changes to Jarvis. That's how handoff and knowhow plug in first.
+provider without changes to Jarvis. That's how knowhow can plug in as a store.
 
 How to add a type, a category or a command provider: [extending.md](extending.md).
 Built so far: `imap`, `folder` (store), `command`.

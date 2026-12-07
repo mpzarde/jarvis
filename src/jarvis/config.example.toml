@@ -36,11 +36,11 @@ smtp_port = 587                              # iCloud SMTP uses STARTTLS
 archive = "Archive"
 junk = "Junk"
 
-[todo.handoff]                               # any program that prints items as JSON
+[todo.tasks]                                 # any program that prints items as JSON
 type = "command"
-command = ["handoff", "list", "--open", "--json"]
+command = ["my-todo-tool", "--json"]
 meta = { delegable = true }
-enabled = false                              # until handoff can print JSON
+enabled = false
 
 [store.local]
 type = "folder"

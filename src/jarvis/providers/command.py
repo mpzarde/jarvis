@@ -1,10 +1,10 @@
 """`command` provider: any program that prints items as JSON.
 
-The escape hatch for new sources (handoff, knowhow, Todoist, ...): no Jarvis
+The escape hatch for new sources (your own scripts, Todoist, ...): no Jarvis
 code needed. Options:
 
-    command = ["handoff", "list", "--open", "--json"]   # required; no shell
-    read_command = ["handoff", "show", "{id}"]          # optional
+    command = ["my-todo-tool", "--json"]                # required; no shell
+    read_command = ["my-todo-tool", "show", "{id}"]     # optional
     timeout = 30                                        # seconds
     meta = { delegable = true }                         # merged into every item
 
@@ -30,7 +30,7 @@ from ..registry import provider_type
 
 @provider_type("command", categories=set(INPUT_CATEGORIES))
 class CommandSource(Source):
-    """Any program that prints items as JSON (handoff, knowhow, scripts)."""
+    """Any program that prints items as JSON (your own scripts and tools)."""
 
     fields = (
         Field(
@@ -38,7 +38,7 @@ class CommandSource(Source):
             "Program and arguments that print a JSON list of items (no shell)",
             kind="list",
             required=True,
-            example=["handoff", "list", "--open", "--json"],
+            example=["my-todo-tool", "--json"],
         ),
         Field("read_command", "Optional; prints one item's detail. {id} is replaced", kind="list"),
         Field("timeout", "Seconds before the command is stopped", kind="int", default=30),

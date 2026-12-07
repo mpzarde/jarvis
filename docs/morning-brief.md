@@ -10,8 +10,7 @@ your agent "help me set up my morning brief" (the `morning` skill).
    - Unimportant mail gets archived.
    - Important mail is summarized and enhanced: who it is from, what they want,
      by when, and a suggested next step.
-2. **Today's must-dos**, taken from calendar events, deadlines in mail, to-dos and
-   open handoff notes.
+2. **Today's must-dos**, taken from calendar events, deadlines in mail and to-dos.
 3. **Delegate to agents:** two or three items an agent could take this morning,
    each with a ready-to-paste prompt for herdr. Track how many are delegated per day.
 4. **Deliver the digest** by email and/or Discord, and file a copy in the store

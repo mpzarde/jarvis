@@ -11,7 +11,7 @@ SCRIPT = (
 
 
 def config(tmp_path, command, extra=""):
-    entry = f'\n[todo.handoff]\ntype = "command"\ncommand = {json.dumps(command)}\n{extra}'
+    entry = f'\n[todo.tasks]\ntype = "command"\ncommand = {json.dumps(command)}\n{extra}'
     return Jarvis(make_config(tmp_path, BASE + entry))
 
 
@@ -21,7 +21,7 @@ def test_items_from_command(tmp_path):
     assert items == [
         {
             "category": "todo",
-            "provider": "todo.handoff",
+            "provider": "todo.tasks",
             "id": "h1",
             "title": "Finish report",
             "due": "2026-12-06",
@@ -32,13 +32,13 @@ def test_items_from_command(tmp_path):
 
 def test_read_falls_back_to_list(tmp_path):
     jarvis = config(tmp_path, [sys.executable, "-c", SCRIPT])
-    assert jarvis.read("todo.handoff", "h1")["title"] == "Finish report"
+    assert jarvis.read("todo.tasks", "h1")["title"] == "Finish report"
 
 
 def test_bad_output_is_an_error_not_a_crash(tmp_path):
     jarvis = config(tmp_path, [sys.executable, "-c", "print('not json')"])
     errors = jarvis.gather()["errors"]
-    assert errors[0]["provider"] == "todo.handoff" and "not JSON" in errors[0]["error"]
+    assert errors[0]["provider"] == "todo.tasks" and "not JSON" in errors[0]["error"]
 
 
 def test_failing_command_reports_stderr(tmp_path):
