@@ -214,3 +214,29 @@ def test_bundled_skills_are_prompts():
 def test_cli_setup_errors_are_json(cfg, capsys):
     assert main(["--config", str(cfg), "setup", "add", "mail.g", "--type", "nope"]) == 2
     assert '"ok": false' in capsys.readouterr().out
+
+
+def test_several_accounts_of_one_type(tmp_path):
+    """Two Gmail and two iCloud accounts side by side, each with its own secret."""
+    from jarvis import setup as s
+    from jarvis.config import load
+    from jarvis.core import Jarvis
+
+    path = tmp_path / "config.toml"
+    s.init(path, "America/Edmonton")
+    for name, preset, user in (
+        ("personal", "gmail", "a@gmail.com"),
+        ("work", "gmail", "b@company.com"),
+        ("icloud", "icloud", "c@icloud.com"),
+        ("family", "icloud", "d@me.com"),
+    ):
+        s.add(path, f"mail.{name}", "imap", preset, {"user": user})
+    cfg = load(path)
+    specs = {p.full_name: p for p in cfg.providers if p.category == "mail"}
+    assert set(specs) == {"mail.personal", "mail.work", "mail.icloud", "mail.family"}
+    assert specs["mail.work"].options["host"] == "imap.gmail.com"
+    assert specs["mail.family"].options["drafts"] == "Drafts"
+    # `jarvis setup secret` keeps each account's password under its own name
+    assert len({s._secret_ref(name, "password") for name in specs}) == 4
+    j = Jarvis(cfg)
+    assert {p.name for p in j._by_category("mail")} == set(specs)
