@@ -1,39 +1,45 @@
 # Roadmap
 
-What's next for Jarvis, roughly in order. Move items to **Done** when they ship.
+What's next for Jarvis, in order. The why is in [requirements.md](requirements.md).
+Move items to **Done** when they ship.
+
+## Direction
+Duet reminds, sends the morning brief and tidies mail through its connectors
+(Gmail, the iCloud MCP Bridge). Claude Code at a desktop does the real work
+with Jarvis's skills. Jarvis shrinks to skills, the knowledge-base tooling
+(`kb/`) and one small local tool, `publish`. The mail providers, scheduling and
+delivery in today's server are on their way out.
 
 ## Next
-### Calendars and Reminders: not Jarvis's job
-Jarvis doesn't read calendars or Apple Reminders itself. The iCloud MCP Bridge
-(`../master-mcp`) already serves every calendar account the Mac syncs, plus
-Reminders, through EventKit. The planned `caldav`, `ics` and `eventkit`
-providers are dropped. Calendar invites that arrive by mail still count as
-events (`meta.invite`).
+1. **Duet trial** (a week): morning brief with preferences told to Duet; mail
+   tidy with rules in Claude memory. Decide whether rules need
+   `Jarvis/mail-rules.md` in iCloud Drive.
+2. **Projects**: project note template (`projects/<name>.md` in the vault),
+   `projects` skill (intake questions, weekly review, ranking), one Reminders
+   list per project.
+3. **Blog**: `blog` skill; trim the server to a `publish` tool with a write.as
+   destination; an "add a post" instruction in the `zardeckidev` repo for the
+   zardecki.dev handoff.
+4. **Journal**: daily note template (`journal/YYYY-MM-DD.md`), `journal` skill,
+   evening nudge from Duet.
+5. **Documents**: `Records/` tree in iCloud Drive, `documents` skill.
+6. **Weekly review** tying together projects, the mail digest and the journal.
 
-### To-dos
-- **`todoist` provider** (REST API, token): only if someone uses Todoist.
-- `todofile` is built: a JSON or Markdown file of tasks.
+## Then
+- **Trim the server** to `publish`; retire `imap`, `gather`, `act`,
+  `draft_reply`, `deliver`, `notify`, `discord`, `todofile`, `command`,
+  scheduled runs, multi-agent setup and the `morning` and `mail-check`
+  skills. Update AGENTS.md, the README and the other docs to match.
+- **kb skills in the Claude Code plugin** instead of copies in each vault.
+- **A check that tells me when the bridge is down.**
 
-### Notes
-- **`notesfolder` provider**: a folder of `.md`/`.txt` files, including an
-  Obsidian vault. List notes changed in the window, read, search, add a note
-  or append to one (old versions kept). Obsidian specifics (daily-note folder,
-  `[[links]]`) as options, not a separate type.
-- **`notes` skill**: "what did I write about X", "add this to today's note",
-  recent notes in the brief.
-- Today, notes can already come from any program that prints them as JSON
-  (the `command` provider), read-only. The built-in provider avoids writing and
-  maintaining such a script, and can write notes.
-
-## Later
-- **Act mode in practice**: decide when the brief and mail check may move mail
-  for real, after a stretch of suggest-mode runs.
-- **Outlook through Microsoft Graph** (mail, calendar, to-do) where the
-  organization allows it.
-- **HTTP transport**, so agents on other machines can share one Jarvis server.
-- **Store providers** beyond a local folder (e.g. a knowledge base).
-- Draft replies: when a draft is returned, remind the user that deleting a
-  conversation in Gmail also deletes the message the draft answers.
+## Not doing
+- Calendar and Reminders providers (`caldav`, `ics`, `eventkit`): the iCloud
+  MCP Bridge serves them.
+- A notes provider: Obsidian vaults are local files to Claude Code, and the
+  kb covers asking and saving.
+- Outlook (Graph), Todoist, an HTTP transport, other store providers.
+- Git for vaults: Obsidian Sync only.
 
 ## Before the repo goes public
 - The git history contains personal details from early development; publish
@@ -41,19 +47,11 @@ events (`meta.invite`).
 - The name `jarvis` is likely taken on PyPI; pick a package name if publishing
   there.
 
-## Not yet tested for real
-Covered by tests with fakes, still to be run against the real thing:
-- An installed schedule (launchd, systemd or cron) and an unattended agent run,
-  for each agent (`codex exec` may ask for approval before using MCP tools).
-- ntfy and Discord against the real services.
-- A reply actually sent (the `send_known` path).
-
 ## Done
 - Core server, setup by contract, agent connection (Claude Code, Codex, pi).
-- `imap` mail (Gmail, iCloud, Fastmail, any IMAP): read, archive, junk, send to
-  named destinations, reply drafts.
-- `todofile` to-dos with `add_todo`; `folder` store; `command` for any JSON source.
-- `notify` category with `ntfy`; `discord` messenger.
-- Morning brief and mail-check workflows, with shared mail preferences.
-- Scheduled runs (`jarvis setup schedule`, `jarvis run`).
+- `imap` mail, `todofile` to-dos, `folder` store, `command`, `ntfy`, `discord`.
+- Morning brief and mail-check workflows; scheduled runs.
 - Live config reload in the server; parallel provider checks under agent timeouts.
+- Requirements written (`docs/requirements.md`).
+- knowhow folded in as `kb/`, Obsidian Sync only, with `journal/` and
+  `projects/` in the vault rules.

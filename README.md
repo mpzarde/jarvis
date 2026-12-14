@@ -1,5 +1,11 @@
 # Jarvis
 
+> **Changing direction.** Jarvis is becoming Claude Code skills, the knowledge-base
+> tooling in [`kb/`](kb/README.md) and one small `publish` tool, alongside Duet
+> and the iCloud MCP Bridge. See [docs/requirements.md](docs/requirements.md)
+> and [docs/roadmap.md](docs/roadmap.md). The server described below still
+> works but is being trimmed.
+
 A personal assistant for the agents you already use. Jarvis is an MCP server
 that gives Claude Code, Codex, pi or any MCP client your mail, calendars, to-dos,
 notes, messages and its own memory as a few coarse tools. Workflows such as a
@@ -91,14 +97,16 @@ built for small models too: few coarse tools and plain JSON.
 | Providers: `imap` (Gmail, iCloud, Fastmail, any IMAP), `todofile` (JSON or Markdown to-do file), `discord`, `ntfy`, `folder` store, `command` (any JSON source) | built |
 | Morning brief and mail check skills | built; tuning in progress |
 | Scheduled runs (launchd, systemd, cron) | built |
-| Todoist, Outlook (Graph) | planned |
-| HTTP transport | planned |
+| Knowledge base tooling (`kb/`, formerly knowhow) | built |
+| Projects, blog, journal, documents skills; `publish` (write.as) | next, see roadmap |
 
 ## Docs
 - [docs/setup.md](docs/setup.md): setup commands, secrets, connecting agents
 - [docs/providers.md](docs/providers.md): categories, provider types, config
 - [docs/workflows.md](docs/workflows.md): the morning brief, mail checks and schedules
+- [docs/requirements.md](docs/requirements.md): workflows, where each runs, gaps
 - [docs/roadmap.md](docs/roadmap.md): what's next
+- [kb/README.md](kb/README.md): the knowledge base (vaults, ingest, ask)
 - [docs/extending.md](docs/extending.md): adding providers, categories, tools
 
 ## Development
@@ -112,6 +120,7 @@ uv run jarvis --help
 
 ```
 skills/            the skills (shipped inside the package)
+kb/                knowledge-base tooling: scripts and vault templates
 src/jarvis/        the server, providers and CLI
 tests/
 docs/
