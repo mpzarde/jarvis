@@ -91,7 +91,7 @@ built for small models too: few coarse tools and plain JSON.
 | Providers: `imap` (Gmail, iCloud, Fastmail, any IMAP), `todofile` (JSON or Markdown to-do file), `discord`, `ntfy`, `folder` store, `command` (any JSON source) | built |
 | Morning brief and mail check skills | built; tuning in progress |
 | Scheduled runs (launchd, systemd, cron) | built |
-| CalDAV calendars, Todoist, Apple Reminders (macOS), Outlook (Graph) | planned |
+| Todoist, Outlook (Graph) | planned |
 | HTTP transport | planned |
 
 ## Docs

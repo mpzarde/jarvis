@@ -12,8 +12,8 @@ categories, never about providers.
 | Category | Direction | Operations | Item | Providers (planned) |
 |---|---|---|---|---|
 | `mail` | in, out | list, read, archive, junk, send, reply (draft) | message | Gmail and iCloud (`imap`), Outlook (`graph`) |
-| `calendar` | in | list, read | event | iCloud (`caldav`), Outlook (`graph` or `ics`) |
-| `todo` | in, write | list, read, add, complete | task | JSON or Markdown file (`todofile`), Todoist (`todoist`), Apple Reminders (`eventkit`, Mac only), any tool via `command` |
+| `calendar` | in | list, read | event | Outlook (`graph`), any tool via `command`. iCloud calendars and Reminders come from the iCloud MCP Bridge, not Jarvis |
+| `todo` | in, write | list, read, add, complete | task | JSON or Markdown file (`todofile`), Todoist (`todoist`), any tool via `command` |
 | `notes` | in | list, read, search | note | TBD (Apple Notes, Obsidian folder, ...) |
 | `messenger` | in, out | list, read, send | message | Discord (`discord`, a bot) |
 | `notify` | out | send | – | Push notifications (`ntfy`) |
@@ -68,14 +68,8 @@ host = "imap.mail.me.com"
 archive = "Archive"
 junk = "Junk"
 
-[calendar.icloud]
-type = "caldav"
-account = "icloud"
-url = "https://caldav.icloud.com"
-calendars = ["*"]
-
 [calendar.work]
-type = "graph"                               # or: type = "ics", url = "keychain:jarvis/work-ics"
+type = "graph"
 account = "work"
 enabled = false                              # until the tenant allows the app
 
@@ -86,11 +80,6 @@ path = "~/Notes/todo"                        # *.md and *.txt, searched recursiv
 [todo.todoist]
 type = "todoist"
 token = "keychain:jarvis/todoist"
-enabled = false
-
-[todo.reminders]
-type = "eventkit"                            # macOS only; skipped elsewhere
-lists = ["*"]
 enabled = false
 
 [messenger.discord]
@@ -140,9 +129,7 @@ tools. It doesn't get one tool per provider:
   repo still gets the judgment along with the tools.
 - **Transports.**
   - stdio, for an agent on the same machine.
-  - Streamable HTTP (planned), served from one machine for agents on others. This
-    is also how agents off a Mac could get Apple Reminders: the `eventkit`
-    provider runs inside the server on the Mac. HTTP requires a bearer token (from the
+  - Streamable HTTP (planned), served from one machine for agents on others. HTTP requires a bearer token (from the
     keyring) and listens only on the LAN or Tailscale, never the open internet.
 - **pi** uses MCP through its built-in support (pi 0.99+) or `pi-mcp-adapter`.
   The adapter hides servers behind a single proxy tool. Check that small local
@@ -182,8 +169,6 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 | Type | Serves | How | Platform |
 |---|---|---|---|
 | `imap` | mail | IMAP + SMTP, app password; replies drafted with IMAP APPEND | any |
-| `caldav` | calendar (todo where the server allows) | CalDAV | any |
-| `ics` | calendar | Fetch a published `.ics` URL, read-only | any |
 | `graph` | mail, calendar, todo | Microsoft Graph, OAuth device-code login | any |
 | `todofile` | todo | A JSON list or Markdown checkboxes in one file; add, complete | any |
 | `todoist` | todo | Todoist REST API, API token | any |
@@ -191,7 +176,6 @@ Core types speak web protocols, so Jarvis runs the same on macOS and Linux.
 | `ntfy` | notify | ntfy publish API (ntfy.sh or self-hosted); the topic is a secret | any |
 | `folder` | store, notes, todo | Markdown or text files in a folder | any |
 | `command` | any category | Runs a command that speaks the category's JSON | any |
-| `eventkit` | calendar, todo | EventKit through pyobjc | macOS only, optional |
 
 `command` is the escape hatch. Any script that speaks a category's JSON becomes a
 provider without changes to Jarvis.
@@ -205,9 +189,7 @@ Work accounts often can't be added to a desktop calendar app, so Outlook goes
 through the web. In order of preference:
 1. `graph` with OAuth device-code login. This needs the work tenant to let users
    consent to an app with `Calendars.Read`. Many tenants require admin approval.
-2. `ics`, if Outlook on the web allows publishing the calendar. Read-only, may be
-   disabled by policy.
-3. Forward work invites to a personal mailbox. They then arrive with `meta.invite`.
+2. Forward work invites to a personal mailbox. They then arrive with `meta.invite`.
 
 Scraping Outlook on the web with a headless browser is not planned: it's fragile
 and likely against work IT policy.
@@ -226,12 +208,8 @@ merges duplicates (the same task in two places) when it builds the brief.
   is also read. Lines without a checkbox are ignored. `complete` ticks the box in
   place; it never deletes a line.
 - **Todoist (`todoist`):** REST API with an API token. Works on any platform.
-- **Apple Reminders (`eventkit`):** Mac only. On any other platform the provider is
-  skipped with a note in `errors`, not a failure. This is the only supported way to
-  read them: Reminders left CalDAV with the iOS 13 upgrade.
-  Rejected: reading through icloud.com (private CloudKit API through `pyicloud`).
-  It needs the main Apple ID password stored on disk and can break without notice.
-  Jarvis uses no private APIs.
+- **Apple Reminders:** not read by Jarvis. The iCloud MCP Bridge serves them
+  through EventKit (Reminders left CalDAV with the iOS 13 upgrade).
 
 ### Messenger privacy
 Discord messages are not end-to-end encrypted. A digest sent there leaves your

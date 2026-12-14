@@ -62,7 +62,7 @@ priority = "high"
 type = "folder"
 path = "~/.local/share/jarvis/store"
 
-# Not built yet: caldav, graph, todoist, eventkit. See docs/providers.md.
+# Not built yet: graph, todoist. See docs/providers.md.
 
 # --- Where results go ---------------------------------------------------------
 

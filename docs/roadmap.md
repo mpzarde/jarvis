@@ -3,20 +3,14 @@
 What's next for Jarvis, roughly in order. Move items to **Done** when they ship.
 
 ## Next
-### Calendars
-- **`caldav` provider** for iCloud and other CalDAV calendars, with an app
-  password like the mail accounts. Events overlapping the window, read one
-  event. Works on any platform.
-- **`ics` provider** for a published calendar link (read-only). This is the
-  route for work calendars whose policy blocks adding the account or using its
-  API, e.g. Outlook's "publish calendar" link, if the organization allows it.
-- Then: the morning brief's must-dos come from real calendar events, not only
-  invites found in mail.
+### Calendars and Reminders: not Jarvis's job
+Jarvis doesn't read calendars or Apple Reminders itself. The iCloud MCP Bridge
+(`../master-mcp`) already serves every calendar account the Mac syncs, plus
+Reminders, through EventKit. The planned `caldav`, `ics` and `eventkit`
+providers are dropped. Calendar invites that arrive by mail still count as
+events (`meta.invite`).
 
 ### To-dos
-- **`eventkit` provider** for Apple Reminders, macOS only (pyobjc, optional
-  dependency). Reminders upgraded in iOS 13 or later are not available over
-  CalDAV, so this only works on a Mac. Read, add, complete.
 - **`todoist` provider** (REST API, token): only if someone uses Todoist.
 - `todofile` is built: a JSON or Markdown file of tasks.
 
