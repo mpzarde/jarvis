@@ -16,12 +16,15 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(agents.shutil, "which", lambda name: f"/usr/local/bin/{name}")
     (home / "Applications" / "Claude.app").mkdir(parents=True)
     calls: list[list[str]] = []
+    fails: set[str] = set()  # argv words that make the fake CLI fail
 
-    def run(argv, code=1):
+    def run(argv):
         calls.append(argv)
-        rc = 1 if argv[:3] == ["claude", "mcp", "get"] else 0
-        return subprocess.CompletedProcess(argv, rc, "", "")
+        failing = any(word in argv for word in fails)
+        rc = 1 if argv[:3] == ["claude", "mcp", "get"] or failing else 0
+        return subprocess.CompletedProcess(argv, rc, "", "boom" if failing else "")
 
+    run.fails = fails  # type: ignore[attr-defined]
     return home, calls, run
 
 
@@ -66,11 +69,35 @@ def test_claude_with_plugin_does_nothing(env):
     assert not (home / ".claude" / "skills").exists()
 
 
-def test_claude_without_plugin_registers(env):
+def test_claude_without_plugin_installs_it(env):
     home, calls, run = env
     r = agents.connect("claude", run=run, home=home)
-    assert r["ok"] and calls[1][:5] == ["claude", "mcp", "add", "--scope", "user"]
+    assert r["ok"] and r["mcp"]["status"] == "plugin installed"
+    assert calls[0][:4] == ["claude", "plugin", "marketplace", "add"]
+    assert calls[1] == ["claude", "plugin", "install", "jarvis@jarvis"]
+    assert not (home / ".claude" / "skills").exists()
+
+
+def test_claude_falls_back_when_the_plugin_fails(env):
+    home, calls, run = env
+    run.fails.add("install")
+    r = agents.connect("claude", run=run, home=home)
+    assert r["ok"] and "boom" in r["note"]
+    assert calls[-1][:5] == ["claude", "mcp", "add", "--scope", "user"]
     assert (home / ".claude" / "skills" / "journal").is_symlink()
+
+
+def test_stale_skill_links_are_removed(env, tmp_path):
+    home, _, run = env
+    skills_dir = home / ".agents" / "skills"
+    skills_dir.mkdir(parents=True)
+    gone = tmp_path / "jarvis" / "_skills" / "morning"
+    (skills_dir / "morning").symlink_to(gone)  # a skill an older Jarvis had
+    (skills_dir / "other").symlink_to(tmp_path / "elsewhere" / "skills" / "other")  # not ours
+    r = agents.connect("pi", run=run, home=home)
+    assert any(s.get("removed") for s in r["skills"])
+    assert not (skills_dir / "morning").is_symlink()
+    assert (skills_dir / "other").is_symlink()
 
 
 def test_desktop_config_is_merged_and_backed_up(env):

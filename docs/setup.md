@@ -20,14 +20,16 @@ jarvis connect pi               # or one: claude, claude-desktop, pi
 ```
 | Agent | Server | Skills |
 |---|---|---|
-| Claude Code | the plugin (below); without it, `claude mcp add --scope user` | the plugin; without it, links in `~/.claude/skills` |
+| Claude Code | installs the Jarvis plugin (below); if that fails, `claude mcp add --scope user` | the plugin; if it failed, links in `~/.claude/skills` |
 | Claude desktop app | an entry in `claude_desktop_config.json` (backed up first) | not loaded by its chat |
 | pi | `pi mcp add jarvis --exposure direct` | links in `~/.agents/skills` |
 
 The server is registered by its full path, since apps opened from the Dock
 don't see `~/.local/bin`. A same-named entry or skill that isn't Jarvis's is
-left alone unless `--force`, which moves it aside. Restart the agent after
-connecting. To undo: `pi mcp remove jarvis`, `claude mcp remove --scope user
+left alone unless `--force`, which moves it aside. Running `connect` again is
+safe: it refreshes the links, adds skills a new version brought and removes
+links to skills it dropped. Run it after `uv tool upgrade jarvis`. Restart the
+agent after connecting. To undo: `pi mcp remove jarvis`, `claude mcp remove --scope user
 jarvis`, or delete the `jarvis` entry in the desktop app's config.
 
 ### The Claude Code plugin
@@ -40,7 +42,9 @@ starts the server with `jarvis serve`, so the `jarvis` command must be on the
 PATH. Restart Claude Code after installing. Skills can be called by name, e.g.
 `/jarvis:projects`, or just asked for in plain words.
 
-`jarvis connect claude` sees the plugin and leaves it be. `jarvis --skill
+`jarvis connect claude` installs it for you (from GitHub, or from this checkout
+when run from one), and leaves it be once it's there; update it with
+`claude plugin update jarvis@jarvis`. `jarvis --skill
 <name>` prints a skill for any other client.
 
 ## 3. Setup commands

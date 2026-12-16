@@ -36,12 +36,9 @@ Then connect the agents the user wants (ask which):
 jarvis connect                  # every agent found: claude, claude-desktop, pi
 jarvis connect pi               # or just one
 ```
-In Claude Code, the plugin is the better way (skills plus the server):
-```
-/plugin marketplace add mpzarde/jarvis        # or a local checkout's path
-/plugin install jarvis@jarvis
-```
-Each agent starts its own copy of the server; nothing runs in the background.
+`connect claude` installs the Jarvis plugin (server plus every skill);
+`connect pi` registers the server and links the skills. Run `jarvis connect`
+again after `uv tool upgrade jarvis`. Each agent starts its own copy of the server; nothing runs in the background.
 Restart the agent to see the new tools. The Claude desktop app gets the tools
 but not the skills.
 

@@ -3,7 +3,8 @@
 Each agent starts its own copy of the server (`jarvis serve`, stdio) when it
 needs it; nothing runs in the background and nothing listens on a port.
 
-- Claude Code: the Jarvis plugin does both; without the plugin, `claude mcp add`
+- Claude Code: installs the Jarvis plugin, which brings both (`claude plugin
+  marketplace add` + `claude plugin install`). If that fails: `claude mcp add`
   and skill links in ~/.claude/skills.
 - Claude desktop app: an entry in claude_desktop_config.json (it has no CLI).
   Its chat doesn't load skills from a folder, so only the tools arrive.
@@ -31,6 +32,8 @@ from . import skills
 from .config import CONFIG_ENV
 
 SERVER_NAME = "jarvis"
+PLUGIN = "jarvis@jarvis"
+MARKETPLACE = "mpzarde/jarvis"  # the GitHub repo; a local checkout is used when run from one
 DESCRIPTION = "Jarvis: publish finished posts to the user's blog"
 
 Runner = Callable[[list[str]], subprocess.CompletedProcess]
@@ -155,6 +158,15 @@ def link_skills(target_dir: Path, force: bool = False) -> list[dict[str, Any]]:
         target.symlink_to(skill.resolve(), target_is_directory=True)
         entry["ok"] = True
         results.append(entry)
+    names = {p.name for p in source_dir.iterdir()}
+    for link in sorted(target_dir.iterdir()):
+        # A link to a Jarvis skill this version no longer has: ours, now broken.
+        if not link.is_symlink() or link.name in names or link.exists():
+            continue
+        pointed = Path(os.readlink(link))
+        if pointed.parent.name in ("_skills", "skills") and "jarvis" in pointed.parts:
+            link.unlink()
+            results.append({"skill": link.name, "ok": True, "removed": "no longer in Jarvis"})
     return results
 
 
@@ -172,14 +184,44 @@ def plugin_installed(home: Path | None = None) -> bool:
     return any(str(key).split("@")[0] == SERVER_NAME for key in plugins)
 
 
+def marketplace_source() -> str:
+    """This checkout if Jarvis runs from one (it has the plugin manifest), else GitHub."""
+    repo = skills.BUNDLED.parent
+    return str(repo) if (repo / ".claude-plugin" / "marketplace.json").is_file() else MARKETPLACE
+
+
+def install_plugin(run: Runner) -> dict[str, Any]:
+    """Install the Jarvis plugin through Claude Code's own CLI."""
+    steps = [
+        ["claude", "plugin", "marketplace", "add", marketplace_source()],
+        ["claude", "plugin", "install", PLUGIN],
+    ]
+    for argv in steps:
+        proc = run(argv)
+        out = (proc.stderr or proc.stdout or "").strip()
+        if proc.returncode != 0 and "already" not in out.lower():
+            return {"ok": False, "error": out[-400:] or f"{' '.join(argv)} failed"}
+    return {"ok": True, "status": "plugin installed"}
+
+
 def _connect_claude(force: bool, run: Runner, home: Path | None) -> dict[str, Any]:
+    plugin_note = "The Jarvis plugin brings the server and every skill."
     if plugin_installed(home):
         return {
             "ok": True,
             "mcp": {"ok": True, "status": "through the Jarvis plugin"},
             "skills": [],
-            "note": "The Jarvis plugin brings the server and the skills; nothing else to do.",
+            "note": plugin_note + " Update it with: claude plugin update jarvis@jarvis",
         }
+    plugin = install_plugin(run)
+    if plugin["ok"]:
+        return {
+            "ok": True,
+            "mcp": {"ok": True, "status": "plugin installed"},
+            "skills": [],
+            "note": plugin_note,
+        }
+    # No plugin: register the server and link the skills directly.
     if run(["claude", "mcp", "get", SERVER_NAME]).returncode == 0:
         mcp: dict[str, Any] = {"ok": True, "status": "already registered"}
     else:
@@ -195,7 +237,8 @@ def _connect_claude(force: bool, run: Runner, home: Path | None) -> dict[str, An
         "ok": mcp["ok"] and all(s.get("ok") for s in linked),
         "mcp": mcp,
         "skills": linked,
-        "note": "The plugin is the better way: /plugin install jarvis@jarvis",
+        "note": f"The plugin didn't install ({plugin['error'][:200]}); registered the "
+        "server and linked the skills instead.",
     }
 
 

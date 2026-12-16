@@ -31,15 +31,10 @@ jarvis connect                        # every one found, or: claude, claude-desk
 ```
 Jarvis is a local MCP server: each agent starts its own copy when it needs it
 (no background service, no open port). `connect` registers it and links the
-skills: for pi through `pi mcp add` and `~/.agents/skills`; for the Claude
+skills: for Claude Code by installing the Jarvis plugin (server and every
+skill); for pi through `pi mcp add` and `~/.agents/skills`; for the Claude
 desktop app in its config file (its chat gets the tools; skills don't load
-there). In Claude Code the plugin is better, bringing the server and every
-skill:
-```
-/plugin marketplace add mpzarde/jarvis
-/plugin install jarvis@jarvis
-```
-From a local checkout, use its path in `marketplace add` instead. Then ask
+there). Run it again after upgrading Jarvis. Then ask
 Claude to "set up my blog in Jarvis" (the `jarvis` skill walks through it),
 and on each machine with vaults run `kb/bin/setup-kb.sh <vault>`
 ([kb/README.md](kb/README.md)).
