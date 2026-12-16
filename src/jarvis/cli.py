@@ -3,6 +3,7 @@ tools through the Jarvis plugin; this command is for setup, checks and debugging
 Setup commands print JSON.
 
     jarvis setup                 create the config, then show what to do next
+    jarvis connect [agent ...]   connect Jarvis to claude, claude-desktop or pi (default: all found)
     jarvis setup <action> ...    configure Jarvis (status, types, add, login, secret, ...)
     jarvis serve                 run the MCP server on stdio (the plugin starts it)
     jarvis providers             check every destination (human-readable)
@@ -48,9 +49,9 @@ def _sets(pairs: list[str]) -> dict[str, str]:
 
 
 PLUGIN_HINT = (
-    "In Claude Code, install the Jarvis plugin if you haven't:\n"
-    "  /plugin marketplace add <path or git URL of the jarvis repo>\n"
-    "  /plugin install jarvis@jarvis"
+    "Connect your agents: jarvis connect   (Claude Code, the Claude desktop app, pi)\n"
+    "In Claude Code the plugin is best: /plugin marketplace add mpzarde/jarvis, "
+    "then /plugin install jarvis@jarvis"
 )
 
 
@@ -160,6 +161,48 @@ def cmd_first_run(args) -> int:
             print(f"  {step}")
     print("\n" + PLUGIN_HINT)
     return 0
+
+
+def _print_connect(result: dict) -> None:
+    mark = "ok" if result.get("ok") else "FAILED"
+    print(f"{result.get('label', result['agent'])}: {mark}")
+    if result.get("error"):
+        print(f"  {result['error']}")
+    mcp = result.get("mcp")
+    if mcp:
+        print(f"  server: {mcp.get('status') or mcp.get('error')}")
+    linked = [sk for sk in result.get("skills", []) if sk.get("ok")]
+    if linked:
+        print(f"  skills linked: {', '.join(sk['skill'] for sk in linked)}")
+    for sk in result.get("skills", []):
+        if not sk.get("ok"):
+            print(f"  skill {sk['skill']}: {sk.get('error')}")
+    for key in ("note", "tell_user"):
+        if result.get(key):
+            print(f"  {result[key]}")
+
+
+def cmd_connect(args) -> int:
+    from . import agents
+
+    names = args.agents or [a.name for a in agents.detect()]
+    if not names:
+        print(
+            "No supported agents found (Claude Code, the Claude desktop app, pi).", file=sys.stderr
+        )
+        return 1
+    ok = True
+    for name in names:
+        try:
+            result = agents.connect(name, force=args.force)
+        except ValueError as exc:
+            print(exc, file=sys.stderr)
+            return 2
+        _print_connect(result)
+        ok = ok and result["ok"]
+    if ok:
+        print("Restart each agent to see Jarvis's tools.")
+    return 0 if ok else 1
 
 
 def cmd_login(args) -> int:
@@ -273,6 +316,14 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("providers", help="list and check destinations")
     p.add_argument("--no-check", action="store_true", help="don't contact them")
     p.set_defaults(fn=cmd_providers)
+    p = sub.add_parser(
+        "connect", help="connect Jarvis to Claude Code, the Claude desktop app or pi"
+    )
+    p.add_argument(
+        "agents", nargs="*", help="claude, claude-desktop, pi (default: every one found)"
+    )
+    p.add_argument("--force", action="store_true", help="move a same-named foreign entry aside")
+    p.set_defaults(fn=cmd_connect)
     p = sub.add_parser(
         "call",
         help="call one MCP tool by hand",

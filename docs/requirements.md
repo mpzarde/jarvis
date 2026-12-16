@@ -14,7 +14,8 @@ tool that Claude Code uses for that work. The iPhone is for reading, Duet and
 Obsidian, not for publishing.
 
 ## Assumptions
-- **Claude ecosystem.** Other agents and local models are no longer a goal.
+- **Claude first.** pi, with a local model, is also supported through
+  `jarvis connect pi` (decided 2026-12-15).
 - **Duet** has Gmail and the bridge connected, and uses and adds to my Claude
   memory. Its messages are the output: no delivery or notify providers.
 - **No unattended Claude Code runs and no remote Jarvis server**, unless

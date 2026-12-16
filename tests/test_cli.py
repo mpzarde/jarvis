@@ -77,6 +77,6 @@ def test_cli_skill(capsys):
 
 
 def test_retired_commands_are_gone(capsys):
-    for argv in (["run", "morning"], ["connect"], ["setup", "schedule", "morning"]):
+    for argv in (["run", "morning"], ["setup", "schedule", "morning"]):
         with pytest.raises(SystemExit):
             main(argv)

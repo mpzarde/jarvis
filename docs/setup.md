@@ -11,7 +11,26 @@ jarvis setup
 `jarvis setup` creates `~/.config/jarvis/config.toml` with your time zone and
 prints what to do next. `uv tool upgrade jarvis` updates it.
 
-## 2. The Claude Code plugin
+## 2. Connect your agents
+Jarvis is a local MCP server over stdio: each agent starts its own copy when it
+needs it. Nothing runs in the background or listens on a port.
+```sh
+jarvis connect                  # every agent found
+jarvis connect pi               # or one: claude, claude-desktop, pi
+```
+| Agent | Server | Skills |
+|---|---|---|
+| Claude Code | the plugin (below); without it, `claude mcp add --scope user` | the plugin; without it, links in `~/.claude/skills` |
+| Claude desktop app | an entry in `claude_desktop_config.json` (backed up first) | not loaded by its chat |
+| pi | `pi mcp add jarvis --exposure direct` | links in `~/.agents/skills` |
+
+The server is registered by its full path, since apps opened from the Dock
+don't see `~/.local/bin`. A same-named entry or skill that isn't Jarvis's is
+left alone unless `--force`, which moves it aside. Restart the agent after
+connecting. To undo: `pi mcp remove jarvis`, `claude mcp remove --scope user
+jarvis`, or delete the `jarvis` entry in the desktop app's config.
+
+### The Claude Code plugin
 ```
 /plugin marketplace add mpzarde/jarvis        # or the path of a local checkout
 /plugin install jarvis@jarvis
@@ -21,8 +40,8 @@ starts the server with `jarvis serve`, so the `jarvis` command must be on the
 PATH. Restart Claude Code after installing. Skills can be called by name, e.g.
 `/jarvis:projects`, or just asked for in plain words.
 
-Without the plugin, `claude mcp add --scope user jarvis -- jarvis serve`
-registers the server alone, and `jarvis --skill <name>` prints a skill.
+`jarvis connect claude` sees the plugin and leaves it be. `jarvis --skill
+<name>` prints a skill for any other client.
 
 ## 3. Setup commands
 Every `jarvis setup <action>` prints JSON with a `next` list.

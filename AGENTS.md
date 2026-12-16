@@ -16,9 +16,13 @@ was retired in 0.2 and lives only in git history. Don't bring it back.
   server; rules and judgment live in `skills/<name>/SKILL.md`. Safety rules
   (no deletes or edits of posts, named destinations only) are enforced by the
   server, not left to the prompt.
-- **Claude ecosystem.** Built for Claude Code, Duet and the Claude apps. Other
-  agents and local models are no longer a goal. Skills stay plain instructions
-  with only `name` and `description` frontmatter.
+- **Claude first, pi too.** Built for Claude Code, Duet and the Claude apps;
+  pi (with a local model) is also supported, through `jarvis connect pi`.
+  Skills stay plain instructions with only `name` and `description`
+  frontmatter, so any agent can follow them.
+- **A local server, started by each agent.** `jarvis serve` runs over stdio,
+  started by the agent that uses it (`jarvis connect` registers it). No
+  background service, no open port, nothing reachable from outside the Mac.
 - **Don't duplicate connectors.** Calendars, Reminders, iCloud Drive and iCloud
   Mail come from the iCloud MCP Bridge (a separate repo); Gmail and Google
   Calendar from Claude's connectors. Jarvis adds only what they don't cover.
@@ -44,7 +48,8 @@ was retired in 0.2 and lives only in git history. Don't bring it back.
   marketplace listing this repo. Check with `claude plugin validate .`.
 - `src/jarvis/`: the server (`core.py` holds logic and safety rules; `server.py`
   and `cli.py` stay thin), `providers/` (`writeas.py`), setup (`setup.py`,
-  `contract.py`, `configfile.py`, `secret_entry.py`).
+  `contract.py`, `configfile.py`, `secret_entry.py`) and agent connection
+  (`agents.py`: `jarvis connect claude|claude-desktop|pi`).
 - `skills/<name>/SKILL.md`: the skills (the plugin's), also shipped in the
   package as `jarvis/_skills`. `.agents/skills` and `.claude/skills` link here.
   Skills that touch the vaults find them through the "Knowledge base" section

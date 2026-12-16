@@ -31,12 +31,19 @@ https://docs.astral.sh/uv/):
 uv tool install "git+ssh://git@github.com/mpzarde/jarvis.git"
 jarvis setup            # creates ~/.config/jarvis/config.toml
 ```
-Then, in Claude Code, the plugin (skills plus the server):
+Then connect the agents the user wants (ask which):
+```bash
+jarvis connect                  # every agent found: claude, claude-desktop, pi
+jarvis connect pi               # or just one
+```
+In Claude Code, the plugin is the better way (skills plus the server):
 ```
 /plugin marketplace add mpzarde/jarvis        # or a local checkout's path
 /plugin install jarvis@jarvis
 ```
-Restart Claude Code to see the new tools.
+Each agent starts its own copy of the server; nothing runs in the background.
+Restart the agent to see the new tools. The Claude desktop app gets the tools
+but not the skills.
 
 ## 2. Where things stand
 ```bash

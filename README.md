@@ -6,7 +6,8 @@ A personal system for Claude Code. Jarvis is:
   `kb-ask`, `kb-lint`, `kb-import`.
 - **Knowledge-base tooling** ([`kb/`](kb/README.md)): LLM-maintained Obsidian
   vaults, one per domain, kept in step by Obsidian Sync.
-- **A small local MCP server** with one job the connectors don't do:
+- **A small local MCP server**, for Claude Code, the Claude desktop app and
+  pi, with one job the connectors don't do:
   `publish` a finished post to write.as (or a WriteFreely blog).
 
 It works alongside:
@@ -24,7 +25,16 @@ brew install uv                       # or see https://docs.astral.sh/uv/
 uv tool install "git+ssh://git@github.com/mpzarde/jarvis.git"
 jarvis setup                          # creates ~/.config/jarvis/config.toml
 ```
-Then in Claude Code, the plugin (all the skills, plus the server):
+Then connect it to your agents:
+```sh
+jarvis connect                        # every one found, or: claude, claude-desktop, pi
+```
+Jarvis is a local MCP server: each agent starts its own copy when it needs it
+(no background service, no open port). `connect` registers it and links the
+skills: for pi through `pi mcp add` and `~/.agents/skills`; for the Claude
+desktop app in its config file (its chat gets the tools; skills don't load
+there). In Claude Code the plugin is better, bringing the server and every
+skill:
 ```
 /plugin marketplace add mpzarde/jarvis
 /plugin install jarvis@jarvis
