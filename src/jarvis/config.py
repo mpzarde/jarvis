@@ -4,6 +4,8 @@ Layout (see config.example.toml):
     timezone, state_dir           top-level settings
     [accounts.<name>]             logins, shared by providers
     [<category>.<name>]           providers, e.g. [publish.blog]
+    [kb]                          the knowledge base: root, vault
+    [documents]                   where documents are filed: root, areas
 
 Sections and settings from the older server (mail, deliver, workflow, mode, ...)
 still load: they are ignored and listed in `Config.retired`.
@@ -26,6 +28,11 @@ DEFAULT_STATE = Path("~/.local/share/jarvis")
 SETTINGS = {"timezone", "state_dir"}
 RETIRED_SETTINGS = {"mode", "skills_dir", "gather_timeout"}
 RETIRED_TABLES = {"deliver", "workflow"}
+# Settings tables the skills read through the `settings` tool: {table: {key: kind}}
+SETTING_TABLES = {
+    "kb": {"root": "path", "vault": "text"},
+    "documents": {"root": "path", "areas": "list"},
+}
 
 
 class ConfigError(Exception):
@@ -55,6 +62,8 @@ class Config:
     state_dir: Path = DEFAULT_STATE.expanduser()
     providers: list[ProviderSpec] = field(default_factory=list)
     retired: list[str] = field(default_factory=list)  # ignored entries, for removal
+    # [kb] and [documents] as written; defaults are filled in by settings.py
+    tables: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 def default_path() -> Path:
@@ -74,6 +83,24 @@ def _secret_problems(where: str, table: dict[str, Any]) -> list[str]:
     return problems
 
 
+def _table_problems(name: str, value: Any) -> list[str]:
+    if not isinstance(value, dict):
+        return [f"[{name}] must be a table"]
+    kinds = SETTING_TABLES[name]
+    problems = []
+    for key, item in value.items():
+        kind = kinds.get(key)
+        if kind is None:
+            problems.append(f"[{name}] unknown key {key!r} (known: {', '.join(kinds)})")
+        elif kind == "list" and not (
+            isinstance(item, list) and item and all(isinstance(x, str) and x for x in item)
+        ):
+            problems.append(f"[{name}] {key} must be a list of names")
+        elif kind != "list" and not (isinstance(item, str) and item.strip()):
+            problems.append(f"[{name}] {key} must be text")
+    return problems
+
+
 def parse(data: dict[str, Any], path: Path) -> Config:
     problems: list[str] = []
     cfg = Config(path=path)
@@ -81,6 +108,11 @@ def parse(data: dict[str, Any], path: Path) -> Config:
     accounts = data.get("accounts", {})
     for key, value in data.items():
         if key in SETTINGS or key == "accounts" or key in CATEGORIES:
+            continue
+        if key in SETTING_TABLES:
+            problems += _table_problems(key, value)
+            if isinstance(value, dict):
+                cfg.tables[key] = dict(value)
             continue
         if key in RETIRED_SETTINGS:
             cfg.retired.append(key)

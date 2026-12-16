@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "0.2.2"
+version = "0.3.0"
 description = "Jarvis: Claude Code skills, knowledge-base tooling and a small publish tool for a personal system"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -28,12 +28,13 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/jarvis"]
 
-# The skills live at the repo root (skills/) and ship inside the package.
+# The skills and the kb tooling live at the repo root and ship inside the package.
 [tool.hatch.build.targets.wheel.force-include]
 "skills" = "jarvis/_skills"
+"kb" = "jarvis/_kb"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "skills", "tests", "README.md", "docs"]
+include = ["src", "skills", "kb", "tests", "README.md", "docs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

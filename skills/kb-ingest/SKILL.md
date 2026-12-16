@@ -2,8 +2,9 @@
 name: kb-ingest
 description: Ingest sources into the user's knowledge base - files in a vault's raw/ folder or in the kb inbox/ - writing and linking wiki pages. Use when the user says ingest, add this to the kb, file this, or ingest the inbox.
 ---
-The knowledge base is the folder named under "Knowledge base" in
-`~/.claude/CLAUDE.md` (usually `~/Documents/knowhow`), one vault per domain.
+The knowledge base is `kb.root.path` from Jarvis's `settings` tool (shell:
+`jarvis call settings`; without Jarvis, the folder named under "Knowledge base"
+in `~/.claude/CLAUDE.md`), one vault per domain.
 Follow the root `CLAUDE.md` there (which vault, the inbox) and the vault's own
 `CLAUDE.md` (page rules, topics, projects, boundaries). Paths below are inside
 the vault.

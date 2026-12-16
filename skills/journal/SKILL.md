@@ -6,9 +6,9 @@ description: Help the user with their daily journal in the personal vault (journ
 # Journal
 
 The journal is the user's. Daily notes live in the personal vault at
-`journal/YYYY-MM-DD.md`. The vault is `<kb root>/personal`; the kb root is the
-folder named under "Knowledge base" in `~/.claude/CLAUDE.md` (usually
-`~/Documents/knowhow`). The template is the vault's `templates/journal.md`:
+`journal/YYYY-MM-DD.md`. Paths come from Jarvis's `settings` tool (from a shell: `jarvis call settings`):
+`kb.root.path` is the knowledge base, `kb.vault.path` the personal vault. If
+the folder it names doesn't exist, run the `configure` skill first. The template is the vault's `templates/journal.md`:
 What happened · What I worked on · How I feel · One thing for tomorrow.
 
 ## Rules

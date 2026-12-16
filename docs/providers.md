@@ -11,7 +11,7 @@ cover, so there is one category.
 ## Categories
 | Category | Operations | Tool | Types |
 |---|---|---|---|
-| `publish` | publish (post or draft), check, discover | `publish`, `destinations` | `writeas` |
+| `publish` | publish (post or draft), check, discover | `publish` (listed by `settings`) | `writeas` |
 
 ## Provider types
 | Type | Serves | How | Setup |

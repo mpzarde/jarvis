@@ -5,16 +5,16 @@ description: Convert an existing notes vault (e.g. Obsidian) or notes folder int
 Non-destructive: the original is only read, never changed, and nothing already
 in a vault is overwritten. Anything inside the kb folder can't be imported.
 
-The kb root is the folder named under "Knowledge base" in
-`~/.claude/CLAUDE.md`. The tool is `kb/bin/kb-import.sh` in the jarvis repo,
-found through the root's symlink:
+The kb root is `kb.root.path` from Jarvis's `settings` tool (shell: `jarvis
+call settings`). The tool is `kb-import.sh`, found through the root's
+`CLAUDE.md` symlink into Jarvis's kb tooling:
 `"$(dirname "$(readlink <kb root>/CLAUDE.md)")/../../bin/kb-import.sh"`.
 
 1. **Scan**: `kb-import.sh scan <path>`. Show the table. `(root)` is only the
    files at the top of the vault, not its subfolders. Dot-folders (`.obsidian`,
    `.trash`) are never imported. The IMPORTED column shows folders already copied.
 2. **Ask** which entries to include and which vault each goes to (suggest one
-   from a few sample notes; if none fits, offer `setup-kb.sh <name>`). Help
+   from a few sample notes; if none fits, offer `jarvis setup kb <name>`). Help
    the user choose:
    - Peek at a few notes per folder. Flag folders that look like another
      domain and ones that look like templates or tool config.

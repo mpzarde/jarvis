@@ -1,7 +1,9 @@
 # Setting up Jarvis
 
 A person runs three things: `uv tool install`, `jarvis setup` and, once per
-blog, `jarvis setup login`. Claude does the rest through the `jarvis` skill.
+blog, `jarvis setup login`. The agent does the rest: the `jarvis` skill
+installs and connects, the `configure` skill asks for your folders and blog and
+saves them.
 
 ## 1. Install
 ```sh
@@ -62,9 +64,26 @@ Every `jarvis setup <action>` prints JSON with a `next` list.
 | `jarvis setup secret <instance> [--wait]` | Enter a secret in a hidden prompt or a one-time local form |
 | `jarvis setup discover <instance> [--apply]` | Ask the service for settings (e.g. the blog's alias) |
 | `jarvis setup check [instance]` | Contact each destination |
+| `jarvis setup kb [vault]` | Create the knowledge-base vault (or add what it's missing) in the configured folder |
 
 Nobody edits the config by hand. Comments in it survive edits, and every
 write leaves a timestamped backup.
+
+## Settings
+Settings the skills share live in the config, so every agent uses the same:
+```toml
+[kb]
+root = "~/Documents/knowhow"       # the knowledge base
+vault = "personal"                 # the personal vault: wiki, journal/, projects/
+
+[documents]
+root = "~/Library/Mobile Documents/com~apple~CloudDocs/Records"
+areas = ["Tax", "Home", "Car", "Health", "Insurance", "Money", "Work", "Legal", "ID", "Purchases", "Other"]
+```
+Unset values have these defaults. The `configure` skill asks for them and
+saves them with the `configure` tool, which refuses a knowledge base in a
+cloud-synced folder, a relative path or a vault name that isn't kebab-case.
+From a shell: `jarvis call settings`, `jarvis call configure vault=notes`.
 
 ## Secrets
 - `jarvis setup login` asks for the user name and password in the terminal,
@@ -81,7 +100,8 @@ write leaves a timestamped backup.
 ## Tools
 | Tool | Does |
 |---|---|
-| `destinations(check)` | The configured publish destinations and their status |
+| `settings()` | The knowledge base folder and vault, the documents folder and areas, the blogs, and `to_ask`: questions for anything not set up |
+| `configure(kb_root, vault, records, areas, blog, ..., create_vault)` | Save settings the user gave; only what's passed changes; the config is backed up first. Never a password or token |
 | `publish(destination, title, body, draft)` | Post to a configured destination; `draft` saves it unlisted in the account. Returns the link |
 
 `jarvis call <tool> key=value ...` runs a tool without an agent

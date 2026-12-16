@@ -9,7 +9,8 @@ Jarvis is the user's personal system for Claude Code:
 - **Skills** (this plugin): `projects`, `journal`, `blog`, `documents`,
   `weekly-review`, and this one.
 - **Knowledge base tooling** in the repo's `kb/` folder: vault setup and import.
-- **A small local MCP server** with two tools: `destinations` and `publish`
+- **A small local MCP server** with three tools: `settings` and `configure`
+  (the user's folders and blogs, shared by every skill and agent) and `publish`
   (posts to write.as or a WriteFreely blog).
 
 Other things come from elsewhere; don't look for them in Jarvis:
@@ -50,16 +51,14 @@ jarvis setup status
 mode, ...) that are now ignored. Offer to remove each with
 `jarvis setup remove <name>`; a backup of the config is kept.
 
-## 3. Add a blog destination
-Ask for the blog's alias (the part after write.as/) and whether it has a
-custom domain. Then:
+## 3. Settings: folders and blogs
+Use the `configure` skill: it asks the user for the knowledge base folder and
+vault, the documents folder and areas, and the blog, and saves them with the
+`configure` tool. By hand, the same blog setup is:
 ```bash
 jarvis setup add publish.blog --type writeas --preset write.as --set collection=<alias>
-jarvis setup set publish.blog blog_url=https://blog.example.com   # custom domain only
 ```
-For a WriteFreely server use `--preset writefreely --set site=https://...`.
-Pick short names the user will recognize; several blogs can sit side by side
-(`publish.fiction`, `publish.notes`).
+Several blogs can sit side by side (`publish.fiction`, `publish.notes`).
 
 ## 4. The token: the user logs in, you never see it
 Never ask for a password or token in the chat, and never put one on a command
@@ -81,19 +80,21 @@ jarvis setup check
 Fix what `check` reports, then check again. The running server picks up
 config changes on its next tool call.
 
-## 6. Knowledge base on a new machine
-Vaults arrive by Obsidian Sync, but Sync skips dotfiles. After Sync has
-brought a vault in, run from the jarvis repo:
+## 6. Settings and the knowledge base
+Folders (knowledge base, vault, documents) and blogs are settings: use the
+`configure` skill, which asks the user and saves them with the `configure`
+tool. To create the vault, or set up one Obsidian Sync brought to a new
+machine:
 ```bash
-kb/bin/setup-kb.sh personal
+jarvis setup kb            # the configured vault; or: jarvis setup kb <name>
 ```
-It adds the vault's `.claude/skills/`, the router `CLAUDE.md` and a pointer in
-`~/.claude/CLAUDE.md`; it never overwrites a file. See `kb/README.md`.
+It adds the router `CLAUDE.md`, the vault's files and templates, and a pointer
+in `~/.claude/CLAUDE.md`; it never overwrites a file.
 
 ## Using the tools from a shell (last resort)
 If the `publish` tool is missing from your tool list:
 ```bash
-jarvis call destinations
+jarvis call settings
 jarvis call publish destination=publish.blog title="My post" body=@/path/post.md draft:=true
 ```
 `key=value` is a string, `key=@file` reads a file, `key:=<json>` is a JSON value.

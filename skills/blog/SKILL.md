@@ -7,7 +7,8 @@ description: Help the user write a blog post and publish it - to write.as throug
 
 Two places a post can go:
 - **write.as** (personal blog): Jarvis's `publish` tool posts it. Destinations
-  come from `destinations` (e.g. `publish.blog`); nothing else can be reached.
+  are the `blogs` in Jarvis's `settings` (e.g. `publish.blog`); nothing else
+  can be reached.
 - **zardecki.dev** (the studio site, posts about the apps and how they were
   built): a handoff. That repo (`~/projects/zardeckidev`) owns how a post is
   added: its `AGENTS.md`, "Adding a blog post".
@@ -25,8 +26,9 @@ Ask which one if it isn't obvious from the topic.
 4. Revise until the user says it's done. Mark anything you're unsure is true
    with `[check]` and list those at the end; never publish with one left.
 
-Keep the working draft in the personal vault as `projects/blog/<slug>.md` if
-the user wants it kept between sessions (ask the first time).
+Keep the working draft in the personal vault (`kb.vault.path` from Jarvis's
+`settings` tool) as `projects/blog/<slug>.md` if the user wants it kept
+between sessions (ask the first time).
 
 ## Publish to write.as
 1. Show the final title and the whole body once more.
@@ -38,8 +40,9 @@ the user wants it kept between sessions (ask the first time).
 4. Give the user the link. Jarvis can't edit or delete a post: changes after
    publishing are made on write.as.
 
-If `publish` or `destinations` is missing, or there's no destination, follow
-the `jarvis` skill to set one up. Never ask for the write.as password or
+The blogs are in `settings` (`blogs`). If there's none, or it isn't logged
+in, run the `configure` skill; if the `publish` tool is missing, the `jarvis`
+skill. Never ask for the write.as password or
 token: the user runs `jarvis setup login <destination>` in a terminal.
 
 ## Hand off to zardecki.dev

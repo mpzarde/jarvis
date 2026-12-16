@@ -15,7 +15,7 @@ def server(tmp_path, extra=""):
 
 def test_tools(tmp_path):
     tools = asyncio.run(server(tmp_path).list_tools())
-    assert {t.name for t in tools} == {"destinations", "publish"}
+    assert {t.name for t in tools} == {"settings", "configure", "publish"}
     assert asyncio.run(server(tmp_path).list_prompts()) == []
 
 

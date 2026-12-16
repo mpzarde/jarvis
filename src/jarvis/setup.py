@@ -94,6 +94,16 @@ def status(path: Path, check: bool = False) -> dict[str, Any]:
         if row.get("status") == "broken":
             next_steps.append(f"fix {spec.full_name}: {row.get('error')}")
     result.update(timezone=cfg.timezone, instances=instances)
+    from . import settings as settings_mod  # settings uses setup: imported here
+
+    found = settings_mod.current(path)
+    result["settings"] = {"kb": found["kb"], "documents": found["documents"]}
+    if found["to_ask"]:
+        next_steps.append(
+            "ask the user what's in settings.to_ask (the configure skill), then save it "
+            "with the configure tool or: jarvis call configure key=value ..."
+        )
+        result["to_ask"] = found["to_ask"]
     if cfg.retired:
         result["retired"] = cfg.retired
         next_steps += [f"jarvis setup remove {name}" for name in cfg.retired]

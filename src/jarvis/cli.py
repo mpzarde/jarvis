@@ -245,6 +245,10 @@ def cmd_setup(args) -> int:
         result = setup_mod.remove(path, args.instance)
     elif action == "secret":
         result = setup_mod.secret(path, args.instance, args.field, args.wait, args.timeout)
+    elif action == "kb":
+        from . import settings as settings_mod
+
+        result = settings_mod.create_kb_vault(path, args.vault)
     elif action == "discover":
         result = setup_mod.discover(path, args.instance, args.apply)
     else:  # "check"; argparse rejects anything else
@@ -291,6 +295,8 @@ def _setup_parser(sub) -> None:
     s = ss.add_parser("discover", help="probe an instance and suggest options")
     s.add_argument("instance")
     s.add_argument("--apply", action="store_true", help="write the suggestions")
+    s = ss.add_parser("kb", help="create the knowledge-base vault, or add what it's missing")
+    s.add_argument("vault", nargs="?", help="vault name (default: the configured one)")
     s = ss.add_parser("check", help="contact destinations")
     s.add_argument("instance", nargs="?")
     p.set_defaults(fn=cmd_setup)

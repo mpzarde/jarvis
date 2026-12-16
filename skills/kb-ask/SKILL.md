@@ -2,8 +2,9 @@
 name: kb-ask
 description: Answer a question from the user's knowledge base (LLM-maintained Obsidian wikis) and optionally file the answer back. Use when the user asks what they know about something, what the kb or wiki says, where they put something, or where a project stands.
 ---
-The knowledge base is the folder named under "Knowledge base" in
-`~/.claude/CLAUDE.md` (usually `~/Documents/knowhow`). Follow its root
+The knowledge base is `kb.root.path` from Jarvis's `settings` tool (shell:
+`jarvis call settings`; without Jarvis, the folder named under "Knowledge base"
+in `~/.claude/CLAUDE.md`). Follow its root
 `CLAUDE.md` (which vaults, ignored domains) and each vault's own `CLAUDE.md`.
 
 1. In each vault, read `index.md`, pick the relevant topic(s), read their

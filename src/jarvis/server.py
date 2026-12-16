@@ -19,15 +19,19 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from . import __version__
+from . import settings as settings_mod
 from .config import ConfigError, load
 from .core import Jarvis, JarvisError
 
 INSTRUCTIONS = """\
-Jarvis does what Claude's connectors don't. `publish` posts a finished piece of
-writing to one of the user's configured destinations (`destinations` lists
-them). Publish only when the user has said to publish that exact text; use
-`draft: true` when they want to look at it first. Jarvis never edits or deletes
-a post.
+Jarvis holds the user's settings and does what Claude's connectors don't.
+`settings` says where the knowledge base and documents live and which blogs
+`publish` reaches; skills read paths from it instead of guessing. `configure`
+saves what the user tells you (ask first; never invent paths). `publish` posts a
+finished piece of writing to a configured blog, only when the user has said to
+publish that exact text (`draft: true` to look first). Jarvis never edits or
+deletes a post, and never takes a password or token: the user logs in with
+`jarvis setup login` in a terminal.
 """
 
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=True)
@@ -87,13 +91,72 @@ def build(jarvis: Jarvis) -> MCPServer:
     mcp = MCPServer(name="jarvis", version=__version__, instructions=INSTRUCTIONS)
     jarvis = LiveJarvis(jarvis)  # type: ignore[assignment]
 
-    @mcp.tool(annotations=READ_ONLY)
+    def _config_path():
+        return jarvis.config.path
+
+    @mcp.tool(annotations=ToolAnnotations(read_only_hint=True))
     @_agent_errors
-    def destinations(
-        check: Annotated[bool, Field(description="Contact each destination to test it")] = False,
+    def settings() -> dict[str, Any]:
+        """The user's settings: the knowledge base folder and vault, the documents folder
+        and its areas, the blogs `publish` reaches, and `to_ask`: questions for anything
+        not set up yet. Read this before using a path."""
+        try:
+            return settings_mod.current(_config_path())
+        except ConfigError as exc:
+            raise JarvisError(str(exc)) from exc
+
+    @mcp.tool(annotations=ToolAnnotations(destructive_hint=False, idempotent_hint=True))
+    @_agent_errors
+    def configure(
+        kb_root: Annotated[
+            str | None, Field(description="Knowledge base folder, e.g. ~/Documents/knowhow")
+        ] = None,
+        vault: Annotated[
+            str | None, Field(description="The personal vault's name, e.g. personal")
+        ] = None,
+        records: Annotated[
+            str | None,
+            Field(description="Folder documents are filed in, e.g. iCloud Drive Records"),
+        ] = None,
+        areas: Annotated[
+            list[str] | None, Field(description="Document areas (subfolders), e.g. Tax, Home, Car")
+        ] = None,
+        blog: Annotated[
+            str | None, Field(description="A write.as blog's alias, to add or update it")
+        ] = None,
+        blog_name: Annotated[
+            str | None, Field(description="Short name for that blog; default blog (publish.blog)")
+        ] = None,
+        blog_site: Annotated[
+            str | None, Field(description="Only for a WriteFreely server: its address")
+        ] = None,
+        blog_url: Annotated[
+            str | None, Field(description="Only if the blog has a custom domain")
+        ] = None,
+        create_vault: Annotated[
+            bool, Field(description="Create the vault (or add what it's missing) after saving")
+        ] = False,
     ) -> dict[str, Any]:
-        """List the places `publish` can post to, with their status."""
-        return {"destinations": jarvis.providers(check=check)}
+        """Save settings the user gave you. Only the values passed change; the config is
+        backed up first. Returns the settings afterwards. Never takes a password or token."""
+        try:
+            result = settings_mod.configure(
+                _config_path(),
+                kb_root=kb_root,
+                vault=vault,
+                records=records,
+                areas=areas,
+                blog=blog,
+                blog_name=blog_name,
+                blog_site=blog_site,
+                blog_url=blog_url,
+                create_vault=create_vault,
+            )
+        except ConfigError as exc:
+            raise JarvisError(str(exc)) from exc
+        if not result["ok"] and "error" in result:
+            raise JarvisError(result["error"])
+        return result
 
     @mcp.tool(annotations=ToolAnnotations(destructive_hint=False, open_world_hint=True))
     @_agent_errors

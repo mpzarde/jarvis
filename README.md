@@ -7,8 +7,9 @@ A personal system for Claude Code. Jarvis is:
 - **Knowledge-base tooling** ([`kb/`](kb/README.md)): LLM-maintained Obsidian
   vaults, one per domain, kept in step by Obsidian Sync.
 - **A small local MCP server**, for Claude Code, the Claude desktop app and
-  pi, with one job the connectors don't do:
-  `publish` a finished post to write.as (or a WriteFreely blog).
+  pi: `settings` and `configure` keep your folders (knowledge base, vault,
+  documents) and blogs in one config every agent shares, and `publish` posts a
+  finished piece to write.as (or a WriteFreely blog).
 
 It works alongside:
 - **Duet**, which sends the morning brief and reminders and tidies mail.
@@ -35,9 +36,9 @@ skills: for Claude Code by installing the Jarvis plugin (server and every
 skill); for pi through `pi mcp add` and `~/.agents/skills`; for the Claude
 desktop app in its config file (its chat gets the tools; skills don't load
 there). Run it again after upgrading Jarvis. Then ask
-Claude to "set up my blog in Jarvis" (the `jarvis` skill walks through it),
-and on each machine with vaults run `kb/bin/setup-kb.sh <vault>`
-([kb/README.md](kb/README.md)).
+your agent to "configure Jarvis": the `configure` skill asks where your
+knowledge base and documents live and which blog to use, saves the answers,
+and can create the vault.
 
 ## What to say
 | Say | Skill |
@@ -47,6 +48,7 @@ and on each machine with vaults run `kb/bin/setup-kb.sh <vault>`
 | "let's write a post about ...", "publish it" | `blog` |
 | "file the documents inbox", "where's my car insurance?" | `documents` |
 | "weekly review" | `weekly-review` |
+| "set up Jarvis", "file documents somewhere else", "add my blog" | `configure` |
 | "ingest the inbox", "what do I know about ...?" | `kb-ingest`, `kb-ask` |
 
 ## Principles

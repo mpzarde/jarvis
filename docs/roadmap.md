@@ -42,6 +42,11 @@ one small local tool, `publish`, shipped as a Claude Code plugin.
   there.
 
 ## Done
+- Settings in the config (`[kb]`, `[documents]`, blogs) behind `settings` and
+  `configure` tools and a `configure` skill that asks for them, so Claude and
+  pi share them; kb tooling ships in the package (`jarvis setup kb`) (0.3).
+- `jarvis connect claude|claude-desktop|pi`, with skills where the agent loads
+  them (0.2.2).
 - Skills: `projects`, `journal`, `blog`, `documents`, `weekly-review`, with
   journal and project templates in each vault (0.2).
 - Server trimmed to `publish` with a `writeas` provider and `jarvis setup

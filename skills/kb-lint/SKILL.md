@@ -2,9 +2,9 @@
 name: kb-lint
 description: Health check of a knowledge-base vault (broken links, orphans, duplicates, contradictions, missing sources). Use when the user asks for a lint, cleanup, or health check, or on a schedule.
 ---
-The vault is in the knowledge base named under "Knowledge base" in
-`~/.claude/CLAUDE.md`; ask which vault if there's more than one. Follow its
-`CLAUDE.md`.
+The vaults are in `kb.root.path` from Jarvis's `settings` tool (`kb.vaults`
+lists them; shell: `jarvis call settings`). Ask which vault if there's more
+than one. Follow its `CLAUDE.md`.
 
 Check and report, then fix only what the user approves:
 1. Broken `[[wikilinks]]` and orphan pages (nothing links to them).

@@ -8,8 +8,8 @@ description: Start, review and prioritize the user's personal projects (writing 
 Each project has two homes:
 - **A project note** in the personal vault: `projects/<name>.md`. Goal, why,
   what done looks like, deadline, milestones, a progress log. The vault is
-  `<kb root>/personal`; the kb root is the folder named under "Knowledge base"
-  in `~/.claude/CLAUDE.md` (usually `~/Documents/knowhow`). The template is the
+  `kb.vault.path` from Jarvis's `settings` tool (shell: `jarvis call
+  settings`); if it doesn't exist, run the `configure` skill first. The template is the
   vault's `templates/project.md`.
 - **A Reminders list** named after the project (the note's `list:`), holding
   its next actions, through the iCloud MCP Bridge (`list_reminders`,

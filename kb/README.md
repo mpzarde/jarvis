@@ -110,8 +110,8 @@ Every domain is used everywhere by default. To leave one out, say so:
 ## New machine
 
 Install Obsidian, sign in to Sync and let it bring your vaults into
-`~/Documents/knowhow`. Then clone jarvis and run `setup-kb.sh <name>` for each
-vault. It puts back the router symlink and the pointer in `~/.claude/CLAUDE.md`;
+`~/Documents/knowhow`. Then run `jarvis setup kb <name>` for each vault (or
+`kb/bin/setup-kb.sh <name>` from a checkout). It puts back the router symlink and the pointer in `~/.claude/CLAUDE.md`;
 it changes nothing else. The skills (`kb-ingest`, `kb-ask`, `kb-lint`,
 `kb-import`) come with the Jarvis plugin for Claude Code, not with each vault.
 

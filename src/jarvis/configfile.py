@@ -91,6 +91,19 @@ class ConfigFile:
     def set_setting(self, key: str, value: Any) -> None:
         self.doc[key] = value
 
+    def set_table(self, name: str, values: dict[str, Any]) -> None:
+        """Set keys in a settings table such as [kb]; None removes a key."""
+        if name not in self.doc:
+            self.doc.add(name, tomlkit.table())
+        table = self.doc[name]
+        for key, value in values.items():
+            if value is None:
+                table.pop(key, None)
+            else:
+                table[key] = _item(value)
+        if not table:
+            del self.doc[name]
+
     def remove_setting(self, key: str) -> None:
         if key not in self.doc or isinstance(self.doc[key], Table):
             raise ValueError(f"no setting {key} in {self.path}")
