@@ -6,32 +6,26 @@ Move items to **Done** when they ship.
 ## Direction
 Duet reminds, sends the morning brief and tidies mail through its connectors
 (Gmail, the iCloud MCP Bridge). Claude Code at a desktop does the real work
-with Jarvis's skills. Jarvis shrinks to skills, the knowledge-base tooling
-(`kb/`) and one small local tool, `publish`. The mail providers, scheduling and
-delivery in today's server are on their way out.
+with Jarvis's skills. Jarvis is skills, the knowledge-base tooling (`kb/`) and
+one small local tool, `publish`, shipped as a Claude Code plugin.
 
 ## Next
-1. **Duet trial** (a week): morning brief with preferences told to Duet; mail
-   tidy with rules in Claude memory. Decide whether rules need
-   `Jarvis/mail-rules.md` in iCloud Drive.
-2. **Projects**: project note template (`projects/<name>.md` in the vault),
-   `projects` skill (intake questions, weekly review, ranking), one Reminders
-   list per project.
-3. **Blog**: `blog` skill; trim the server to a `publish` tool with a write.as
-   destination; an "add a post" instruction in the `zardeckidev` repo for the
-   zardecki.dev handoff.
-4. **Journal**: daily note template (`journal/YYYY-MM-DD.md`), `journal` skill,
-   evening nudge from Duet.
-5. **Documents**: `Records/` tree in iCloud Drive, `documents` skill.
-6. **Weekly review** tying together projects, the mail digest and the journal.
+1. **Duet trial** (a week): tell Duet the morning brief, mail tidy, journal
+   nudge and weekly review reminder ([workflows.md](workflows.md)). Decide
+   whether mail rules need `Jarvis/mail-rules.md`, and whether Duet archives
+   and junks on its own.
+2. **Try each skill for real** and tune it: start the three projects with
+   `projects`, a journal entry, a weekly review, file the first documents.
+3. **First write.as post**: `jarvis setup add publish.blog ...`, `jarvis setup
+   login publish.blog`, then the `blog` skill.
 
 ## Then
-- **Trim the server** to `publish`; retire `imap`, `gather`, `act`,
-  `draft_reply`, `deliver`, `notify`, `discord`, `todofile`, `command`,
-  scheduled runs, multi-agent setup and the `morning` and `mail-check`
-  skills. Update AGENTS.md, the README and the other docs to match.
-- **kb skills in the Claude Code plugin** instead of copies in each vault.
-- **A check that tells me when the bridge is down.**
+- **A bridge-down alert** that doesn't wait for the morning brief: a check
+  on the gateway, in the bridge's repo.
+- **Clean up old vault skill copies** (`<vault>/.claude/skills/`) once the
+  plugin is installed everywhere; `setup-kb.sh` points them out.
+- **Write tools in the bridge** for iCloud Drive (needed for `mail-rules.md`
+  edits by Duet, and filing documents from Linux).
 
 ## Not doing
 - Calendar and Reminders providers (`caldav`, `ics`, `eventkit`): the iCloud
@@ -48,6 +42,16 @@ delivery in today's server are on their way out.
   there.
 
 ## Done
+- Skills: `projects`, `journal`, `blog`, `documents`, `weekly-review`, with
+  journal and project templates in each vault (0.2).
+- Server trimmed to `publish` with a `writeas` provider and `jarvis setup
+  login`; mail, calendar, to-do, store, delivery, scheduled runs, multi-agent
+  setup and the `morning` and `mail-check` skills retired (0.2).
+- Claude Code plugin and marketplace (`.claude-plugin/`); kb skills ship in it
+  as `kb-ingest`, `kb-ask`, `kb-lint`, `kb-import` instead of per-vault copies.
+- Duet instructions for the brief, mail tidy, journal nudge, weekly review and
+  bridge status ([workflows.md](workflows.md)).
+- "Adding a blog post" instructions in the `zardeckidev` repo.
 - Core server, setup by contract, agent connection (Claude Code, Codex, pi).
 - `imap` mail, `todofile` to-dos, `folder` store, `command`, `ntfy`, `discord`.
 - Morning brief and mail-check workflows; scheduled runs.

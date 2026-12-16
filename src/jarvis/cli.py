@@ -1,20 +1,20 @@
-"""jarvis: set up and run the Jarvis MCP server. Agents use the server's tools;
-this command is for setup, checks and debugging. Setup commands print JSON.
+"""jarvis: set up and run the Jarvis MCP server. Claude Code uses the server's
+tools through the Jarvis plugin; this command is for setup, checks and debugging.
+Setup commands print JSON.
 
-    jarvis setup                 first run: create the config and connect your agents
-    jarvis connect [agent ...]   install the skills into an agent and register the server
-    jarvis --skill [name]        print a skill (default: jarvis, the setup skill)
-    jarvis serve                 run the MCP server on stdio
-    jarvis setup <action> ...    configure Jarvis (status, types, add, secret, workflow, ...)
-    jarvis providers             check every provider (human-readable)
+    jarvis setup                 create the config, then show what to do next
+    jarvis setup <action> ...    configure Jarvis (status, types, add, login, secret, ...)
+    jarvis serve                 run the MCP server on stdio (the plugin starts it)
+    jarvis providers             check every destination (human-readable)
     jarvis call <tool> k=v ...   call one MCP tool by hand (k=@file, k:=json, or -)
-    jarvis run <workflow>        one unattended run, as its schedule starts it
+    jarvis --skill [name]        print a skill (default: jarvis, the setup skill)
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import getpass
 import json
 import sys
 from pathlib import Path
@@ -47,13 +47,17 @@ def _sets(pairs: list[str]) -> dict[str, str]:
     return out
 
 
+PLUGIN_HINT = (
+    "In Claude Code, install the Jarvis plugin if you haven't:\n"
+    "  /plugin marketplace add <path or git URL of the jarvis repo>\n"
+    "  /plugin install jarvis@jarvis"
+)
+
+
 # ----- commands ------------------------------------------------------------------
 
 
 def cmd_serve(args) -> int:
-    if args.http:
-        print("HTTP transport is not built yet (build step 7). Use stdio.", file=sys.stderr)
-        return 2
     from .server import build
 
     build(_jarvis(args)).run("stdio")
@@ -146,75 +150,33 @@ def cmd_call(args) -> int:
     return 0
 
 
-def cmd_run(args) -> int:
-    from . import runs
-
-    try:
-        result = runs.run(
-            config_mod.load(_path(args)), args.workflow, force=args.force, dry_run=args.dry_run
-        )
-    except runs.RunError as exc:
-        _print({"ok": False, "error": str(exc)})
-        return 2
-    _print(result)
-    return 1 if result.get("ok") is False else 0
-
-
-def _ask(question: str) -> bool:
-    answer = input(f"{question} [Y/n] ").strip().lower()
-    return answer in ("", "y", "yes")
-
-
-def _print_connect(result: dict) -> None:
-    mark = "ok" if result.get("ok") else "FAILED"
-    print(f"  {result.get('label', result['agent'])}: {mark}")
-    if result.get("error"):
-        print(f"    {result['error']}")
-    for skill in result.get("skills", []):
-        note = "linked" if skill.get("ok") else skill.get("error")
-        print(f"    skill {skill['skill']}: {note}")
-    mcp = result.get("mcp")
-    if mcp:
-        print(f"    mcp server: {mcp.get('status') or mcp.get('error')}")
-
-
 def cmd_first_run(args) -> int:
-    interactive = sys.stdin.isatty() and sys.stdout.isatty()
-    result = setup_mod.first_run(_path(args), yes=args.yes, ask=_ask if interactive else None)
+    result = setup_mod.init(_path(args))
     state = "created" if result["created"] else "found"
     print(f"Config: {result['config']} ({state})")
-    if not result["agents_found"]:
-        print("No supported agents found (claude, codex, pi). Install one, then: jarvis connect")
-    for item in result["connected"]:
-        _print_connect(item)
-    if result["skipped"]:
-        print(f"Not connected: {', '.join(result['skipped'])} (later: jarvis connect <agent>)")
-    print(
-        '\nNext, in your agent, say: "set up Jarvis" to add your accounts, or '
-        '"help me set up my morning brief".'
-    )
-    return 0 if all(c.get("ok") for c in result["connected"]) else 1
+    if result["next"]:
+        print("Next:")
+        for step in result["next"]:
+            print(f"  {step}")
+    print("\n" + PLUGIN_HINT)
+    return 0
 
 
-def cmd_connect(args) -> int:
-    from . import agents
-
-    names = args.agents or (
-        [a.name for a in agents.detect()] if args.all or not args.agents else []
-    )
-    if not names:
-        print("No supported agents found (claude, codex, pi).", file=sys.stderr)
-        return 1
-    ok = True
-    for name in names:
-        try:
-            result = agents.connect(name, force=args.force)
-        except ValueError as exc:
-            print(exc, file=sys.stderr)
-            return 2
-        _print_connect(result)
-        ok = ok and result["ok"]
-    return 0 if ok else 1
+def cmd_login(args) -> int:
+    """Only in a terminal, so the password never passes through an agent."""
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        _print(
+            {
+                "ok": False,
+                "error": "login needs a terminal: ask the user to run "
+                f"'jarvis setup login {args.instance}' themselves",
+            }
+        )
+        return 2
+    user = input("User name: ").strip()
+    password = getpass.getpass("Password (used once, never stored): ")
+    _print(setup_mod.login(_path(args), args.instance, user, password))
+    return 0
 
 
 def cmd_setup(args) -> int:
@@ -222,6 +184,8 @@ def cmd_setup(args) -> int:
     action = args.action
     if action is None:
         return cmd_first_run(args)
+    if action == "login":
+        return cmd_login(args)
     if action == "status":
         result = setup_mod.status(path, check=args.check)
     elif action == "types":
@@ -240,37 +204,8 @@ def cmd_setup(args) -> int:
         result = setup_mod.secret(path, args.instance, args.field, args.wait, args.timeout)
     elif action == "discover":
         result = setup_mod.discover(path, args.instance, args.apply)
-    elif action == "check":
+    else:  # "check"; argparse rejects anything else
         result = setup_mod.check(path, args.instance)
-    elif action == "deliver":
-        result = setup_mod.deliver(path, args.name, args.to or [], args.file or [])
-    elif action == "mode":
-        result = setup_mod.set_mode(path, args.mode)
-    elif action == "schedule":
-        result = setup_mod.schedule(
-            path,
-            args.name,
-            every=args.every,
-            at=args.at,
-            between=args.between,
-            days=args.days,
-            agent=args.agent,
-            model=args.model,
-            only_if_new=args.only_if_new,
-            off=args.off,
-            install=not args.no_install,
-        )
-    elif action == "workflow":
-        sources = (
-            [x.strip() for x in args.sources.split(",") if x.strip()]
-            if args.sources is not None
-            else None
-        )
-        result = setup_mod.workflow(
-            path, args.name, sources, args.since, args.until, args.deliver_to, args.file
-        )
-    else:  # "mcp"; argparse rejects anything else
-        result = setup_mod.mcp(args.client)
     _print(result)
     return 1 if result.get("ok") is False else 0
 
@@ -280,17 +215,16 @@ def cmd_setup(args) -> int:
 
 def _setup_parser(sub) -> None:
     p = sub.add_parser("setup", help="first run with no action; otherwise configure (JSON output)")
-    p.add_argument("--yes", action="store_true", help="first run: connect every agent found")
     ss = p.add_subparsers(dest="action")
 
     s = ss.add_parser("status", help="what is configured and what to do next")
-    s.add_argument("--check", action="store_true", help="also contact every provider")
+    s.add_argument("--check", action="store_true", help="also contact every destination")
     s = ss.add_parser("types", help="provider types and their setup contracts")
     s.add_argument("category", nargs="?")
-    s = ss.add_parser("init", help="create a config (suggest mode, local store)")
+    s = ss.add_parser("init", help="create an empty config")
     s.add_argument("--timezone")
 
-    s = ss.add_parser("add", help="add a provider instance, e.g. mail.gmail")
+    s = ss.add_parser("add", help="add a provider instance, e.g. publish.blog")
     s.add_argument("instance")
     s.add_argument("--type", required=True)
     s.add_argument("--preset")
@@ -298,10 +232,14 @@ def _setup_parser(sub) -> None:
     s = ss.add_parser("set", help="change options of an instance")
     s.add_argument("instance")
     s.add_argument("pairs", nargs="+", metavar="KEY=VALUE", help="empty value removes the option")
-    for name in ("enable", "disable", "remove"):
+    for name in ("enable", "disable"):
         s = ss.add_parser(name, help=f"{name} an instance")
         s.add_argument("instance")
+    s = ss.add_parser("remove", help="remove an instance, or a retired section or setting")
+    s.add_argument("instance")
 
+    s = ss.add_parser("login", help="in a terminal: trade a user name and password for a token")
+    s.add_argument("instance")
     s = ss.add_parser("secret", help="let the user enter an instance's secret")
     s.add_argument("instance")
     s.add_argument("--field", help="secret field (default: the first)")
@@ -310,40 +248,8 @@ def _setup_parser(sub) -> None:
     s = ss.add_parser("discover", help="probe an instance and suggest options")
     s.add_argument("instance")
     s.add_argument("--apply", action="store_true", help="write the suggestions")
-    s = ss.add_parser("check", help="contact providers")
+    s = ss.add_parser("check", help="contact destinations")
     s.add_argument("instance", nargs="?")
-
-    s = ss.add_parser("deliver", help="where a result goes, e.g. morning")
-    s.add_argument("name")
-    s.add_argument("--to", action="append", metavar="PROVIDER:DEST")
-    s.add_argument("--file", action="append", metavar="STORE")
-    s = ss.add_parser("workflow", help="settings for a workflow, e.g. morning")
-    s.add_argument("name")
-    s.add_argument("--sources", help="comma-separated categories or instances; empty = all")
-    s.add_argument("--since", help="window start, e.g. 24h")
-    s.add_argument("--until", help="window end, e.g. today")
-    s.add_argument("--deliver-to", action="append", metavar="INSTANCE:DEST")
-    s.add_argument("--file", action="append", metavar="STORE")
-    s = ss.add_parser("schedule", help="run a workflow on a schedule (installs an OS job)")
-    s.add_argument("name")
-    s.add_argument("--every", help="e.g. 15m or 2h")
-    s.add_argument("--at", help="times, e.g. 10:00,14:00,18:00")
-    s.add_argument("--between", help="with --every, whole hours, e.g. 07:00-22:00")
-    s.add_argument("--days", help="daily, weekdays, weekends or mon,wed,fri")
-    s.add_argument("--agent", help="the agent that runs it: claude, codex or pi")
-    s.add_argument("--model", help="model for the agent (empty removes it)")
-    s.add_argument(
-        "--only-if-new",
-        action=argparse.BooleanOptionalAction,
-        default=None,
-        help="skip the agent when nothing new arrived since the last run",
-    )
-    s.add_argument("--off", action="store_true", help="remove the schedule and its job")
-    s.add_argument("--no-install", action="store_true", help="save the schedule only")
-    s = ss.add_parser("mode", help="suggest (nothing moves) or act")
-    s.add_argument("mode", choices=config_mod.MODES)
-    s = ss.add_parser("mcp", help="how to connect an agent to the server")
-    s.add_argument("client", nargs="?")
     p.set_defaults(fn=cmd_setup)
 
 
@@ -362,17 +268,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     sub = parser.add_subparsers(dest="command")
 
-    p = sub.add_parser("serve", help="run the MCP server")
-    p.add_argument("--http", action="store_true", help="streamable HTTP (not built yet)")
+    p = sub.add_parser("serve", help="run the MCP server on stdio")
     p.set_defaults(fn=cmd_serve)
-    p = sub.add_parser("providers", help="list and check providers")
-    p.add_argument("--no-check", action="store_true", help="don't contact providers")
+    p = sub.add_parser("providers", help="list and check destinations")
+    p.add_argument("--no-check", action="store_true", help="don't contact them")
     p.set_defaults(fn=cmd_providers)
-    p = sub.add_parser("connect", help="install skills into agents and register the server")
-    p.add_argument("agents", nargs="*", help="claude, codex, pi (default: every one found)")
-    p.add_argument("--all", action="store_true", help="every supported agent found")
-    p.add_argument("--force", action="store_true", help="move a same-named foreign skill aside")
-    p.set_defaults(fn=cmd_connect)
     p = sub.add_parser(
         "call",
         help="call one MCP tool by hand",
@@ -381,11 +281,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("tool")
     p.add_argument("arguments", nargs="*", help="key=value, key=@file, key:=json, {...} or -")
     p.set_defaults(fn=cmd_call)
-    p = sub.add_parser("run", help="one unattended run of a workflow (what its schedule calls)")
-    p.add_argument("workflow")
-    p.add_argument("--force", action="store_true", help="run even if nothing is new")
-    p.add_argument("--dry-run", action="store_true", help="check and show the command only")
-    p.set_defaults(fn=cmd_run)
     _setup_parser(sub)
 
     args = parser.parse_args(argv)

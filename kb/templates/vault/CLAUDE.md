@@ -15,6 +15,9 @@ Obsidian Sync; there is no git here.
 - `journal/`     {{KB_USER}}'s daily notes (`YYYY-MM-DD.md`), if this vault keeps
                  them. See Your folders.
 - `projects/`    {{KB_USER}}'s project notes, one per project. See Your folders.
+- `templates/`   Obsidian templates for new journal entries and project notes
+                 (Templates core plugin; set its folder to `templates`). Not
+                 sources or pages: don't ingest or lint them.
 - `handoffs/`    Live notes from the handoff tool (work passed between machines
                  and agents), if it keeps its store here. Not sources: never edit,
                  move or ingest them; handoff manages them.
@@ -80,17 +83,20 @@ has `repo:` (the project), `branch:`, `created:` and `picked_up:`.
   the work moved on; keep what someone would want months later.
 
 ## Operations
-- **Ingest**: see `/ingest` skill.
+Operations are skills in the Jarvis plugin for Claude Code (`kb-ingest`,
+`kb-ask`, `kb-lint`, `kb-import`); this file holds the rules they follow.
+- **Ingest**: see the `kb-ingest` skill.
 - **Ask**: read `index.md` → topic `index.md` → pages. Answer from the wiki,
   citing pages. If the wiki lacks the answer, say so before using outside
   knowledge. Offer to file useful answers back as a page. For the state of a
   project, also read its open notes in `handoffs/` (`status: open`), which
   are newer than the wiki, and say which you used.
-- **Lint**: see `/lint` skill.
-- **Import**: see `/import` skill. Converts an existing notes vault.
+- **Lint**: see the `kb-lint` skill.
+- **Import**: see the `kb-import` skill. Converts an existing notes vault.
 - After each operation: append one line to `log.md`
   (`YYYY-MM-DD | op | summary`), where `op` is one of `setup`, `ingest`,
-  `ask`, `lint`, `import`.
+  `ask`, `lint`, `import`, or `journal`, `projects` for writes to those
+  folders.
 - History is Obsidian Sync's version history, per file. Before changing a
   page in a big way, say what will change.
 

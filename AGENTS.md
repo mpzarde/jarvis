@@ -1,19 +1,21 @@
 # Jarvis
 
 The user's personal system: Claude Code skills, the knowledge-base tooling
-(`kb/`) and a small local MCP server. Duet (with Gmail and the iCloud MCP
-Bridge as connectors) reminds, briefs and tidies mail; Claude Code at a desktop
-does the real work with Jarvis's skills. The plan and its reasons are in
-`docs/requirements.md`; the order of work is `docs/roadmap.md`.
+(`kb/`) and a small local MCP server with one tool, `publish`, shipped together
+as a Claude Code plugin. Duet (with Gmail and the iCloud MCP Bridge as
+connectors) reminds, briefs and tidies mail; Claude Code at a desktop does the
+real work with Jarvis's skills. The plan and its reasons are in
+`docs/requirements.md`; the order of work is `docs/roadmap.md`; who does what
+is `docs/workflows.md`.
 
-The server still has its older mail, scheduling and delivery features; they
-are being retired (roadmap, "Trim the server"). Don't extend them.
+The older server (mail, calendars, to-dos, store, delivery, scheduled runs)
+was retired in 0.2 and lives only in git history. Don't bring it back.
 
 ## Principles
 - **Tools do the reading and writing, skills do the judging.** I/O lives in the
   server; rules and judgment live in `skills/<name>/SKILL.md`. Safety rules
-  (suggest mode, no deletes, named destinations) are enforced by the server, not
-  left to the prompt.
+  (no deletes or edits of posts, named destinations only) are enforced by the
+  server, not left to the prompt.
 - **Claude ecosystem.** Built for Claude Code, Duet and the Claude apps. Other
   agents and local models are no longer a goal. Skills stay plain instructions
   with only `name` and `description` frontmatter.
@@ -38,23 +40,27 @@ are being retired (roadmap, "Trim the server"). Don't extend them.
   the config.
 
 ## Layout
+- `.claude-plugin/`: the plugin (`plugin.json`: skills and the server) and a
+  marketplace listing this repo. Check with `claude plugin validate .`.
 - `src/jarvis/`: the server (`core.py` holds logic and safety rules; `server.py`
-  and `cli.py` stay thin), `providers/`, setup (`setup.py`, `contract.py`,
-  `configfile.py`, `secret_entry.py`), agent connection (`agents.py`) and
-  scheduled runs (`schedule.py` parses schedules and writes job files, `jobs.py`
-  installs them, `runs.py` is `jarvis run`).
-- `skills/<name>/SKILL.md`: the skills, shipped in the package as
-  `jarvis/_skills`. `.agents/skills` and `.claude/skills` link here.
+  and `cli.py` stay thin), `providers/` (`writeas.py`), setup (`setup.py`,
+  `contract.py`, `configfile.py`, `secret_entry.py`).
+- `skills/<name>/SKILL.md`: the skills (the plugin's), also shipped in the
+  package as `jarvis/_skills`. `.agents/skills` and `.claude/skills` link here.
+  Skills that touch the vaults find them through the "Knowledge base" section
+  of `~/.claude/CLAUDE.md`.
 - `kb/`: the knowledge-base tooling (formerly the knowhow repo): `bin/`
-  scripts, `templates/` for the router and vaults, `README.md`, `design.md`.
-  Vault content never lives in this repo.
+  scripts, `templates/` for the router and vaults (including the vault's
+  Obsidian `templates/`), `README.md`, `design.md`. Vault content never lives
+  in this repo.
 - `docs/`: design notes and guides. `docs/extending.md` explains how to add a
-  provider, category or tool.
+  provider type, category or tool.
 - User config: `~/.config/jarvis/config.toml`, written by `jarvis setup`.
   `src/jarvis/config.example.toml` is a reference.
 
 ## Working on the code
-- Before a change is done: `uv run pytest && uv run ruff check src tests`.
+- Before a change is done: `uv run pytest && uv run ruff check src tests`,
+  and `claude plugin validate .` when skills or `.claude-plugin/` change.
   For `kb/` script changes, `bash -n` them and run `setup-kb.sh` with `HOME`
   and `KB_ROOT` pointed at a temporary folder (it writes `~/.claude/CLAUDE.md`).
 - Tests never need network, real accounts or the real keyring.

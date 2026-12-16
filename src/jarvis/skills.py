@@ -1,6 +1,5 @@
 """Skills from the repo's skills/<name>/SKILL.md, shipped in the package as
-jarvis/_skills. Offered as MCP prompts, printed by `jarvis --skill`, and linked
-into agents by `jarvis connect`."""
+jarvis/_skills. Claude Code gets them from the plugin; `jarvis --skill` prints one."""
 
 from __future__ import annotations
 

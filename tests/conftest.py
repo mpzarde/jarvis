@@ -1,76 +1,33 @@
-"""Shared fixtures: fake provider types so the core is tested without servers."""
+"""Shared fixtures: a fake publisher and a fake HTTP transport, so nothing touches
+the network, a real account or the real keyring."""
 
 from __future__ import annotations
 
-from datetime import datetime
+import json
 from pathlib import Path
 
 import pytest
 
 from jarvis import config as config_mod
-from jarvis.categories import ProviderError, Sender, Source
+from jarvis import http
+from jarvis.categories import ProviderError, Publisher
 from jarvis.core import Jarvis
-from jarvis.items import Item
 from jarvis.registry import provider_type
 
-SENT: list[dict] = []
-ACTED: list[dict] = []
+POSTED: list[dict] = []
 
 
-@provider_type("fake-mail", categories={"mail"})
-class FakeMail(Source, Sender):
-    actions = ("archive", "junk")
-
-    def list(self, since: datetime, until: datetime) -> list[Item]:
+@provider_type("fake-blog", categories={"publish"})
+class FakeBlog(Publisher):
+    def publish(self, title: str, body: str, draft: bool) -> dict:
         if self.option("fail"):
             raise ProviderError("boom")
-        return [
-            Item(
-                category="mail",
-                provider=self.name,
-                id="1",
-                title="Invoice due",
-                date="2026-12-06T08:00:00+00:00",
-                actions=list(self.actions),
-            ),
-            Item(
-                category="mail",
-                provider=self.name,
-                id="2",
-                title="Newsletter",
-                date="2026-12-06T07:00:00+00:00",
-                actions=list(self.actions),
-            ),
-        ]
-
-    def read(self, item_id: str) -> dict:
-        return {"text": f"body of {item_id}"}
-
-    def act(self, action: str, ids: list[str]) -> list[dict]:
-        ACTED.append({"provider": self.name, "action": action, "ids": ids})
-        return [{"id": i, "ok": True} for i in ids]
-
-    def send(self, destination: str, subject: str, body: str) -> dict:
-        address = self.destination(destination)
-        SENT.append({"to": address, "subject": subject, "body": body})
-        return {"destination": destination}
-
-
-@provider_type("fake-cal", categories={"calendar"})
-class FakeCalendar(Source):
-    def list(self, since, until):
-        return [
-            Item(
-                category="calendar",
-                provider=self.name,
-                id="e1",
-                title="Dentist",
-                start="2026-12-06T09:30:00-05:00",
-            )
-        ]
-
-    def read(self, item_id):
-        return {"title": "Dentist"}
+        POSTED.append({"to": self.name, "title": title, "body": body, "draft": draft})
+        return {
+            "id": str(len(POSTED)),
+            "url": f"https://blog.example/{len(POSTED)}",
+            "draft": draft,
+        }
 
 
 def make_config(tmp_path: Path, text: str) -> config_mod.Config:
@@ -80,32 +37,39 @@ def make_config(tmp_path: Path, text: str) -> config_mod.Config:
 
 
 BASE = """
-mode = "suggest"
 timezone = "America/Toronto"
 state_dir = "{tmp}/state"
 
-[mail.home]
-type = "fake-mail"
-destinations = { me = "me@example.com" }
-
-[calendar.personal]
-type = "fake-cal"
-
-[store.local]
-type = "folder"
-path = "{tmp}/store"
-
-[deliver.morning]
-to = ["mail.home:me"]
-file = ["store.local"]
+[publish.blog]
+type = "fake-blog"
 """
 
 
+class FakeHTTP:
+    """Records requests and answers from a {(method, url): (status, json)} table."""
+
+    def __init__(self):
+        self.routes: dict[tuple[str, str], tuple[int, object]] = {}
+        self.calls: list[dict] = []
+
+    def __call__(self, method, url, headers, data, timeout):
+        self.calls.append(
+            {"method": method, "url": url, "headers": headers, "json": json.loads(data or b"null")}
+        )
+        status, body = self.routes.get((method, url), (404, {"error_msg": "not found"}))
+        return http.Response(status, {}, json.dumps(body).encode())
+
+
 @pytest.fixture(autouse=True)
-def _reset(monkeypatch):
-    SENT.clear()
-    ACTED.clear()
-    monkeypatch.delenv("JARVIS_MODE", raising=False)
+def _reset():
+    POSTED.clear()
+
+
+@pytest.fixture
+def fake_http(monkeypatch) -> FakeHTTP:
+    fake = FakeHTTP()
+    monkeypatch.setattr(http, "transport", fake)
+    return fake
 
 
 @pytest.fixture

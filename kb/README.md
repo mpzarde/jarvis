@@ -23,7 +23,8 @@ Formerly the separate `knowhow` repo.
     raw/                                          # sources, never edited
     wiki/                                         # Claude's pages, by topic
     journal/  projects/                           # your notes (optional)
-    index.md  log.md  .claude/skills/             # map, history, /ingest /ask /lint /import
+    templates/                                    # Obsidian templates for them
+    index.md  log.md                              # map, history
   acme/                                           # another domain
 ```
 
@@ -62,7 +63,8 @@ anything if a required one is missing, and prints install commands
    `> where did I put <thing>?` You don't need to know which vault it's in:
    Claude searches all of them and says where the answer came from.
 
-Check a vault's health now and then: `cd ~/Documents/knowhow/<vault> && claude`, then `/lint`.
+Check a vault's health now and then: in Claude Code, "lint my personal vault"
+(the `kb-lint` skill).
 
 ## Converting an existing vault
 
@@ -83,7 +85,7 @@ cd ~/Documents/knowhow && claude
    checking in between. Your notes become sources; the wiki is written
    from them, citing back to each note.
 
-Inside a vault, `/import <path>` does the same for that vault only. The
+The `kb-import` skill does this; the
 scan and copy are `bin/kb-import.sh` if you want to run them yourself.
 
 ## Adding a domain
@@ -109,8 +111,9 @@ Every domain is used everywhere by default. To leave one out, say so:
 
 Install Obsidian, sign in to Sync and let it bring your vaults into
 `~/Documents/knowhow`. Then clone jarvis and run `setup-kb.sh <name>` for each
-vault. Sync skips dotfiles, so this puts back what it leaves out (the vault's
-`.claude/skills/`) and the router; it changes nothing else.
+vault. It puts back the router symlink and the pointer in `~/.claude/CLAUDE.md`;
+it changes nothing else. The skills (`kb-ingest`, `kb-ask`, `kb-lint`,
+`kb-import`) come with the Jarvis plugin for Claude Code, not with each vault.
 
 ## Handoffs
 
@@ -122,14 +125,15 @@ and you can ask "what's the state of <project>?" from `~/Documents/knowhow`.
 Live notes in `<vault>/handoffs/` travel with the vault through Obsidian Sync.
 
 ## Good to know
-- **Slash commands are per vault (accepted gap).** `/ingest`, `/ask`, `/lint`
-  and `/import` only appear when Claude Code starts inside a vault. From
-  `~/Documents/knowhow` or any project, just ask in plain words ("ingest the
-  inbox", "where did I put my lease?"); the router and global pointer handle it.
+- **Skills come from the Jarvis plugin**, so they work from any folder: just
+  ask in plain words ("ingest the inbox", "where did I put my lease?"), or
+  call them as `/jarvis:kb-ingest` and so on. Vaults set up before the plugin
+  have old copies in `.claude/skills/`; `setup-kb.sh` points them out, and
+  they can be removed.
 - **Re-running is safe.** The script never overwrites a file.
 - **Template edits don't reach existing vaults.** Each vault's files are its
   own after setup; edit them there. Re-running `setup-kb.sh <name>` adds
-  files a vault is missing (like a new skill) but never changes existing ones.
+  files a vault is missing (like a new template) but never changes existing ones.
   The router is the exception: it's a symlink, so pulling jarvis updates it.
 - **History** is Obsidian Sync's per-file version history.
 - `KB_USER` sets the name Claude uses for you (default: first word of

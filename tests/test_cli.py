@@ -5,32 +5,32 @@ import pytest
 
 from conftest import BASE
 from jarvis.cli import main, parse_call_args
-from jarvis.setup import types
 
 
 def test_parse_call_args(tmp_path):
-    prefs = tmp_path / "prefs.md"
-    prefs.write_text("It's Sam's \"list\"\n")
+    post = tmp_path / "post.md"
+    post.write_text("It's Sam's \"list\"\n")
     args = parse_call_args(
-        ["key=morning/preferences", f"text=@{prefs}", "limit:=5", 'sources:=["mail"]', "x=a:=b"]
+        ["title=Hello", f"body=@{post}", "limit:=5", 'tags:=["a"]', "x=a:=b", "draft:=true"]
     )
     assert args == {
-        "key": "morning/preferences",
-        "text": "It's Sam's \"list\"\n",
+        "title": "Hello",
+        "body": "It's Sam's \"list\"\n",
         "limit": 5,
-        "sources": ["mail"],
+        "tags": ["a"],
         "x": "a:=b",
+        "draft": True,
     }
     assert parse_call_args(['{"a": 1}', "b=2"]) == {"a": 1, "b": "2"}
-    # the shell ate the quotes: categories:=\["mail"\] arrives as [mail]
-    assert parse_call_args(["categories:=[mail, calendar]"]) == {"categories": ["mail", "calendar"]}
-    assert parse_call_args(["-"], io.StringIO('{"workflow": "morning"}')) == {"workflow": "morning"}
+    # the shell ate the quotes: tags:=\["a"\] arrives as [a]
+    assert parse_call_args(["tags:=[a, b]"]) == {"tags": ["a", "b"]}
+    assert parse_call_args(["-"], io.StringIO('{"title": "T"}')) == {"title": "T"}
 
 
-@pytest.mark.parametrize("bad", ["novalue", ":=1", "-x"])
+@pytest.mark.parametrize("bad", ["novalue", "k:=not json"])
 def test_parse_call_args_rejects(bad):
     with pytest.raises(ValueError):
-        parse_call_args([bad] if bad != ":=1" else ["k:=not json"])
+        parse_call_args([bad])
 
 
 @pytest.fixture
@@ -45,33 +45,38 @@ def run(capsys, *argv):
     return code, json.loads(capsys.readouterr().out)
 
 
-def test_call_errors_are_json_on_stdout(config, capsys):
-    code, out = run(capsys, "--config", str(config), "call", "store_put", "key=x", "body=oops")
-    assert code == 1 and out["ok"] is False and "text" in out["error"]
+def test_call_publish_with_file_argument(config, tmp_path, capsys):
+    post = tmp_path / "p.md"
+    post.write_text("apostrophes don't break anything\n")
     code, out = run(
         capsys,
         "--config",
         str(config),
         "call",
-        "act",
-        "provider=mail.home",
-        "action=archive",
-        'ids:=["1"]',
+        "publish",
+        "destination=publish.blog",
+        "title=T",
+        f"body=@{post}",
     )
-    assert code == 1 and "nothing was changed" in out["error"]
+    assert code == 0 and out["url"] == "https://blog.example/1"
 
 
-def test_call_with_file_argument(config, tmp_path, capsys):
-    note = tmp_path / "n.md"
-    note.write_text("apostrophes don't break anything\n")
+def test_call_errors_are_json_on_stdout(config, capsys):
     code, out = run(
-        capsys, "--config", str(config), "call", "store_put", "key=notes/a", f"text=@{note}"
+        capsys, "--config", str(config), "call", "publish", "destination=x", "title=T", "body=B"
     )
-    assert code == 0 and out["changed"] is True
-    code, out = run(capsys, "--config", str(config), "call", "store_get", "key=notes/a")
-    assert out["text"] == "apostrophes don't break anything\n"
+    assert code == 1 and out["ok"] is False and "unknown destination" in out["error"]
 
 
-def test_types_documents_item_format():
-    fmt = types("todo")["item_format"]
-    assert "id" in fmt["fields"] and "JARVIS_SINCE" in fmt["command_output"]
+def test_cli_skill(capsys):
+    assert main(["--skill"]) == 0
+    assert capsys.readouterr().out.startswith("---\nname: jarvis")
+    assert main(["--skill", "projects"]) == 0
+    assert "name: projects" in capsys.readouterr().out
+    assert main(["--skill", "nope"]) == 2
+
+
+def test_retired_commands_are_gone(capsys):
+    for argv in (["run", "morning"], ["connect"], ["setup", "schedule", "morning"]):
+        with pytest.raises(SystemExit):
+            main(argv)

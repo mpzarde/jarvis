@@ -4,9 +4,9 @@
 #   setup-kb.sh <name>    new vault ~/Documents/knowhow/<name>, or add missing files to an existing one
 #
 # The folder name is the domain (personal, acme, family...).
-# Vaults reach other devices by Obsidian Sync. Sync skips dotfiles, so run this
-# once on each new machine after Sync has brought a vault in: it puts back the
-# vault's .claude/skills/ and the router.
+# Vaults reach other devices by Obsidian Sync. Run this once on each new machine
+# after Sync has brought a vault in: it puts back the router (a symlink) and the
+# pointer in ~/.claude/CLAUDE.md. The kb skills come from the Jarvis plugin.
 # KB_USER: the name the agent uses for you (default: first word of git user.name, else asked).
 # KB_ROOT: the kb folder (default: ~/Documents/knowhow). Refused if iCloud syncs it.
 # Safe to re-run: never overwrites existing files.
@@ -113,12 +113,20 @@ if [[ -d "$VAULT/.git" ]]; then
 fi
 mkdir -p "$VAULT/raw"
 # templates/vault/** -> vault, with "dot-" path parts becoming "."
-# On an existing vault this only adds missing files (e.g. new skills).
+# On an existing vault this only adds missing files (e.g. new templates).
 while IFS= read -r -d '' src; do
   rel="${src#$TPL/vault/}"
   dest="$VAULT/$(perl -pe 's{(^|/)dot-}{$1.}g' <<< "$rel")"
   render "$src" "$dest"
 done < <(find "$TPL/vault" -type f -print0)
+
+for s in ingest ask lint import; do
+  if [[ -f "$VAULT/.claude/skills/$s/SKILL.md" ]]; then
+    warn "$NAME/.claude/skills/ holds old copies of the kb skills; the Jarvis plugin has them now"
+    printf '      %s\n' "(kb-ingest, kb-ask, ...). Remove that folder yourself once the plugin is installed."
+    break
+  fi
+done
 
 # --- global CLAUDE.md pointer ------------------------------------------------
 GLOBAL="$HOME/.claude/CLAUDE.md"
@@ -141,3 +149,5 @@ else
   echo "  1. Drop files in $KB_ROOT/inbox/, then open $KB_ROOT in the Claude app (Code), \"ingest the inbox\""
 fi
 echo "  2. Obsidian → Open folder as vault → $VAULT, and add it to Obsidian Sync for your other devices"
+echo "     (Settings → Templates → folder: templates, for journal and project notes)"
+echo "  3. The kb skills come with the Jarvis plugin; in Claude Code: /plugin install jarvis@jarvis"

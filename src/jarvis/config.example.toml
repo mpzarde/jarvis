@@ -1,95 +1,18 @@
 # Jarvis config: ~/.config/jarvis/config.toml
 # Reference only: `jarvis setup` writes this file for you (see the jarvis skill).
-# Secrets are references only: keychain:<service>/<name> (collected by `jarvis setup secret`)
-# or env:<NAME> (e.g. from ~/.config/jarvis/.env). Never put a password here.
+# Secrets are references only: keychain:<service>/<name> (collected by
+# `jarvis setup login` or `jarvis setup secret`) or env:<NAME> (e.g. from
+# ~/.config/jarvis/.env). Never put a password or token here.
 
-mode = "suggest"                 # suggest: nothing is moved. act: archive/junk for real.
 timezone = "America/Toronto"
-# state_dir = "~/.local/share/jarvis"   # action log
-# skills_dir = "~/my-skills"            # default: the skills bundled with Jarvis
+# state_dir = "~/.local/share/jarvis"   # publish log (published.jsonl)
 
-# --- Accounts: logins, defined once and shared by providers ------------------
+# --- Destinations, grouped by category: [<category>.<name>] -------------------
+# `publish` reaches only the instances named here.
 
-[accounts.gmail]
-user = "you@gmail.com"
-password = "keychain:jarvis/gmail"           # Gmail app password
-
-[accounts.icloud]
-user = "you@icloud.com"
-password = "keychain:jarvis/icloud"          # iCloud app-specific password
-
-# --- Providers, grouped by category: [<category>.<name>] ----------------------
-
-[mail.gmail]
-type = "imap"
-account = "gmail"
-host = "imap.gmail.com"
-archive = "[Gmail]/All Mail"                 # moving here removes the Inbox label
-junk = "[Gmail]/Spam"
-destinations = { me = "you@gmail.com" }      # the only addresses deliver can reach
-
-[mail.icloud]
-type = "imap"
-account = "icloud"
-host = "imap.mail.me.com"
-smtp_port = 587                              # iCloud SMTP uses STARTTLS
-archive = "Archive"
-junk = "Junk"
-
-[todo.tasks]                                 # any program that prints items as JSON
-type = "command"
-command = ["my-todo-tool", "--json"]
-meta = { delegable = true }
-enabled = false
-
-[todo.list]                                  # a Markdown (or .json) to-do file
-type = "todofile"
-path = "~/todo.md"
-
-[messenger.discord]                          # a Discord bot: reads channels, posts to named ones
-type = "discord"
-token = "keychain:jarvis/messenger.discord"
-channels = { family = "123456789012345678" }
-destinations = { me = "234567890123456789" }
-enabled = false
-
-[notify.phone]                               # push notifications through ntfy
-type = "ntfy"
-topic = "keychain:jarvis/notify.phone"       # the topic you subscribed to; kept secret
-priority = "high"
-
-[store.local]
-type = "folder"
-path = "~/.local/share/jarvis/store"
-
-# Not built yet: graph, todoist. See docs/providers.md.
-
-# --- Where results go ---------------------------------------------------------
-
-[deliver.morning]
-to = ["mail.gmail:me"]                       # <provider>:<destination name>
-file = ["store.local"]                       # also filed as morning/<date> and morning/latest
-
-[deliver.mail-check]
-to = ["notify.phone:me"]
-file = ["store.local"]
-
-# --- Workflows: written by their skills and `jarvis setup workflow/schedule` ---
-
-[workflow.morning]
-sources = ["mail", "calendar", "todo"]
-since = "24h"
-until = "today"
-deliver = "morning"
-schedule = { at = ["07:30"], days = "weekdays" }
-agent = "pi"                                 # claude, codex or pi; started unattended
-# model = "..."                              # passed to the agent
-
-[workflow.mail-check]
-sources = ["mail"]
-since = "last"                               # since the last successful run
-until = "now"
-deliver = "mail-check"
-schedule = { every = "15m", between = "07:00-22:00" }
-agent = "pi"
-only_if_new = true                           # no new mail: the agent isn't started
+[publish.blog]
+type = "writeas"
+site = "https://write.as"                    # or your WriteFreely server
+collection = "myblog"                        # https://write.as/myblog
+# blog_url = "https://blog.example.com"      # only for a custom domain
+token = "keychain:jarvis/publish.blog.token" # from: jarvis setup login publish.blog

@@ -1,7 +1,7 @@
 [project]
 name = "jarvis"
-version = "0.1.0"
-description = "A personal assistant MCP server: your mail, calendars, to-dos and memory as a few coarse tools for any agent"
+version = "0.2.0"
+description = "Jarvis: Claude Code skills, knowledge-base tooling and a small publish tool for a personal system"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

@@ -66,7 +66,7 @@ def error_text(resp: Response) -> str:
     except ValueError:
         data = None
     if isinstance(data, dict):
-        for key in ("error", "message"):
+        for key in ("error", "message", "error_msg"):  # error_msg: write.as
             if data.get(key):
                 return f"HTTP {resp.status}: {data[key]}"
     return f"HTTP {resp.status}"

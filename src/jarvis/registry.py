@@ -16,14 +16,7 @@ from .categories import CATEGORIES, REQUIRED_BASES, Provider
 _TYPES: dict[str, type[Provider]] = {}
 _loaded = False
 
-BUILTIN_MODULES = (
-    "jarvis.providers.imap",
-    "jarvis.providers.folder",
-    "jarvis.providers.command",
-    "jarvis.providers.todofile",
-    "jarvis.providers.ntfy",
-    "jarvis.providers.discord",
-)
+BUILTIN_MODULES = ("jarvis.providers.writeas",)
 
 
 def provider_type(name: str, categories: set[str] | frozenset[str]):

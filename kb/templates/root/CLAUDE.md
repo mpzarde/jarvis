@@ -25,8 +25,8 @@ it, in the session or in the current project's `CLAUDE.md`
 ## Ingest from `inbox/`
 - The user drops files in `inbox/`. For each file, read it and pick the vault
   whose domain fits (folder name, `index.md`, existing pages).
-- If one vault clearly fits, move the file into its `raw/`, then follow that
-  vault's `.claude/skills/ingest/SKILL.md`.
+- If one vault clearly fits, move the file into its `raw/`, then ingest it
+  with the `kb-ingest` skill (Jarvis plugin), under that vault's rules.
 - Handoff notes (`handoff-<id>.md`, with `repo:` and `branch:` in their
   frontmatter) go to `raw/handoffs/<repo>/<id>.md` in the vault, so ingest
   treats them as project notes.
@@ -42,7 +42,7 @@ never moved or changed. Anything inside this kb folder can't be imported.
   subfolders are separate entries.
 - Ask which entries to include and which vault each goes to (suggest one from
   a few sample notes). If none fits, offer `setup-kb.sh <name>`.
-- For each vault, follow its `.claude/skills/import/SKILL.md` from step 3.
+- For each vault, follow the `kb-import` skill (Jarvis plugin) from step 3.
 
 ## Never
 - Link or copy one vault's pages into another vault.

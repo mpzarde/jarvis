@@ -38,18 +38,16 @@
   `raw/handoffs/<project>/`, where the normal ingest finds them. Ingest keeps
   one `wiki/projects/` page per project, linked to the user's
   `projects/<name>.md` note when there is one.
+- **Skills ship in the Jarvis plugin, not in each vault.** `kb-ingest`,
+  `kb-ask`, `kb-lint` and `kb-import` work from any folder and update with
+  the plugin; the vault's `CLAUDE.md` keeps the rules they follow. Each vault
+  gets Obsidian `templates/` for journal entries and project notes.
 
 ## Open
-- Skills are copied per vault, so they drift from templates and only show as
-  slash commands inside a vault. Accepted for now; plain-language asks from
-  `~/Documents/knowhow` cover it. Fix later: ship them in the Jarvis Claude
-  Code plugin instead.
 - Template changes don't reach existing vaults. Update those by hand, or add
   a sync/diff command later.
 - Imported notes' `[[links]]` are remapped to wiki pages by the agent as it
   goes; a link to a note not yet ingested stays unlinked until it is.
-- The import skill hard-codes the tooling path at setup; moving the jarvis
-  repo means re-rendering or editing it.
 - No whole-vault rollback; Sync's per-file history is all there is.
 - Handoffs go to one vault. Routing work and personal projects to their own
   vaults (by repo owner, say) is the next step if both are used.

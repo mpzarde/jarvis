@@ -13,7 +13,7 @@ from typing import Any
 import tomlkit
 from tomlkit.items import Table
 
-from .categories import CATEGORIES
+from .categories import CATEGORIES, RETIRED_CATEGORIES
 from .config import ConfigError, parse
 
 BACKUPS = ".backups"
@@ -29,11 +29,15 @@ class ConfigFile:
     # ----- providers -------------------------------------------------------
 
     @staticmethod
-    def split(instance: str) -> tuple[str, str]:
+    def split(instance: str, retired: bool = False) -> tuple[str, str]:
+        """<category>.<name>. With `retired`, also the older server's sections, to remove them."""
         category, sep, name = instance.partition(".")
-        if not sep or not name or category not in CATEGORIES:
+        allowed = (
+            (*CATEGORIES, *RETIRED_CATEGORIES, "deliver", "workflow") if retired else CATEGORIES
+        )
+        if not sep or not name or category not in allowed:
             raise ValueError(
-                f"instance must be <category>.<name>, e.g. mail.gmail (categories: {', '.join(CATEGORIES)})"
+                f"instance must be <category>.<name>, e.g. publish.blog (categories: {', '.join(CATEGORIES)})"
             )
         if not name.replace("-", "").replace("_", "").isalnum():
             raise ValueError(f"name {name!r}: use letters, digits, '-' and '_'")
@@ -68,8 +72,10 @@ class ConfigFile:
                 table[key] = _item(value)
 
     def remove_provider(self, instance: str) -> None:
-        category, name = self.split(instance)
-        self._require(instance)
+        category, name = self.split(instance, retired=True)
+        section = self.doc.get(category)
+        if section is None or name not in section:
+            raise ValueError(f"no instance {instance} in {self.path}")
         del self.doc[category][name]
         if not self.doc[category]:
             del self.doc[category]
@@ -80,32 +86,15 @@ class ConfigFile:
             raise ValueError(f"no instance {instance} in {self.path}")
         return table
 
-    # ----- settings and deliveries ----------------------------------------
+    # ----- settings -----------------------------------------------------------
 
     def set_setting(self, key: str, value: Any) -> None:
         self.doc[key] = value
 
-    def set_delivery(self, name: str, to: list[str], file: list[str]) -> None:
-        if "deliver" not in self.doc:
-            self.doc.add("deliver", tomlkit.table(is_super_table=True))
-        table = tomlkit.table()
-        table.add("to", _item(to))
-        table.add("file", _item(file))
-        self.doc["deliver"][name] = table
-
-    def set_workflow(self, name: str, values: dict[str, Any]) -> None:
-        if "workflow" not in self.doc:
-            self.doc.add("workflow", tomlkit.table(is_super_table=True))
-        section = self.doc["workflow"]
-        table = section.get(name)
-        if table is None:
-            table = tomlkit.table()
-            section[name] = table
-        for key, value in values.items():
-            if value is None:
-                table.pop(key, None)
-            else:
-                table[key] = _item(value)
+    def remove_setting(self, key: str) -> None:
+        if key not in self.doc or isinstance(self.doc[key], Table):
+            raise ValueError(f"no setting {key} in {self.path}")
+        del self.doc[key]
 
     # ----- writing ----------------------------------------------------------
 

@@ -1,0 +1,11 @@
+{
+  "name": "jarvis",
+  "owner": { "name": "Martin Zardecki" },
+  "plugins": [
+    {
+      "name": "jarvis",
+      "source": "./",
+      "description": "Personal system for Claude Code: skills for projects, journal, blog, documents, weekly review and the knowledge base, plus a small publish tool"
+    }
+  ]
+}

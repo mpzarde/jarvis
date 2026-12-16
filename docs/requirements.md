@@ -1,7 +1,8 @@
 # Requirements
 
 What I want from my personal system, where each piece runs, and what's missing.
-This drives the roadmap. Status: draft, 2026-12-13.
+This drives the roadmap. Status: built as planned in 0.2 (2026-12-15), apart
+from the Duet trial and the open questions below.
 
 ## Model in one paragraph
 **Duet** reminds me, sends the morning brief and updates, and does light work
@@ -45,7 +46,9 @@ Specific hosts are in `AGENTS.local.md` (not committed).
 - **How:** Duet's own brief, from the bridge and Gmail. Project focus comes
   from the per-project Reminders lists; what "needs me today" means comes from
   what I've told Duet (Claude memory).
-- **Needs from Jarvis:** nothing.
+- **Needs from Jarvis:** nothing. What to tell Duet is in
+  [workflows.md](workflows.md); the focus is the one high-priority reminder
+  in the project lists.
 
 ### 2. Break reminders
 - During the working day, e.g. every 90 minutes: a recurring Reminder or Focus
@@ -61,7 +64,7 @@ Specific hosts are in `AGENTS.local.md` (not committed).
   go into the knowledge base.
 - **Rule:** the journal is mine. Claude drafts or appends only when asked and
   never rewrites past entries.
-- **Needs:** a `journal` skill and a template.
+- **Built:** the `journal` skill and `templates/journal.md` in each vault.
 
 ### 4. Blogging (Claude Code)
 - **write.as (blogging platform): published by Jarvis.** The `blog` skill
@@ -73,8 +76,9 @@ Specific hosts are in `AGENTS.local.md` (not committed).
   handoff.** Too particular to build into Jarvis. The `blog` skill gives the
   finished post plus a prompt to run in `~/projects/zardeckidev`, which owns
   how a post is added (page template, link in `blog.html`, commit, push).
-- **Needs:** a `blog` skill; `publish` with a write.as destination; an "add a
-  post" instruction in `zardeckidev`.
+- **Built:** the `blog` skill; `publish` with a `writeas` provider and
+  `jarvis setup login` for the token; "Adding a blog post" in
+  `zardeckidev/AGENTS.md`.
 
 ### 5. Projects and priorities (Claude Code, seen by Duet)
 - **Projects now:** writing fiction; Big Red Country (game, `~/projects/brc`);
@@ -90,8 +94,9 @@ Specific hosts are in `AGENTS.local.md` (not committed).
     deadlines; then Claude proposes this week's focus and the next action per
     project, and updates the Reminders lists.
   - *Daily:* Duet's brief shows the focus project's next action.
-- **Needs:** a `projects` skill (intake, weekly review, ranking) and a project
-  note template.
+- **Built:** the `projects` skill (intake, weekly review, ranking, focus) and
+  `templates/project.md`. The focus shows in Reminders as the one
+  high-priority next action, which Duet's brief picks up.
 
 ### 6. Mail tidy (Duet)
 - **Rule:** mail matching my rules is moved without asking: junk to spam, the
@@ -118,7 +123,7 @@ Specific hosts are in `AGENTS.local.md` (not committed).
   vault, writes and links pages, cites sources.
 - **Ask:** "what do I know about X" across all vaults. From the phone:
   Obsidian search.
-- **Needs:** knowhow folded into this repo (see below).
+- **Built:** knowhow folded in as `kb/`; its skills ship in the plugin.
 
 ### 8. Documents (Claude Code)
 - **What:** original files to keep and find again: tax, home, car, health,
@@ -129,14 +134,17 @@ Specific hosts are in `AGENTS.local.md` (not committed).
   an inbox Claude files from with consistent names, and a knowhow page only
   when a document carries knowledge (warranty terms, a policy number, a
   renewal date). Renewal dates go into Reminders, so Duet's brief shows them.
-- **Needs:** a `documents` skill (filing rules, naming, finding).
+- **Built:** the `documents` skill. Filing needs a Mac or Windows session (local
+  iCloud Drive) until the bridge has write tools.
 
 ### 9. Every platform
 - Duet and the Claude app on the iPhone and the web; Claude Code on Mac,
   Windows and Linux; vaults on all of them through Obsidian Sync.
 - The gateway runs the bridge. If it drops offline, iCloud data goes dark for
   Duet and Claude Code.
-- **Needs:** a check that tells me when the bridge is down.
+- **Built:** Duet's brief checks `bridge_status` first and says when iCloud
+  data is missing. An alert that doesn't wait for the brief belongs in the
+  bridge's repo.
 
 ## Vaults
 knowhow is the toolkit, not a vault. Vaults hold domains.
@@ -153,8 +161,8 @@ knowhow is the toolkit, not a vault. Vaults hold domains.
   privacy from the rest of `personal`.
 - **Sync:** Obsidian Sync only. knowhow's git mode goes away when it's folded
   in; history comes from Obsidian Sync's version history.
-- **Gap:** knowhow's vault template and rules learn about `journal/` and
-  `projects/` (not ingested in place, not linted as wiki).
+- Vault rules know `journal/`, `projects/` and `templates/` (not ingested in
+  place, not linted as wiki).
 
 ## Jarvis after the change
 - **Skills:** journal, blog, projects, documents, kb (from knowhow), weekly

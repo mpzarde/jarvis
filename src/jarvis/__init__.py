@@ -1,3 +1,3 @@
-"""Jarvis: your mail, calendars, to-dos and memory as a few coarse MCP tools."""
+"""Jarvis: Claude Code skills, knowledge-base tooling and a small publish tool."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
