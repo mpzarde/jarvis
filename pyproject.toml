@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "0.3.1"
+version = "0.4.0"
 description = "Jarvis: Claude Code skills, knowledge-base tooling and a small publish tool for a personal system"
 readme = "README.md"
 requires-python = ">=3.11"

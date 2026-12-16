@@ -27,21 +27,17 @@ hand. Every `jarvis setup <action>` prints JSON with a `next` list: follow it.
 jarvis --version
 ```
 If that fails, install it with uv (if uv is missing: `brew install uv`, or see
-https://docs.astral.sh/uv/):
+https://docs.astral.sh/uv/), then run `jarvis setup`:
 ```bash
 uv tool install "git+ssh://git@github.com/mpzarde/jarvis.git"
-jarvis setup            # creates ~/.config/jarvis/config.toml
+jarvis setup
 ```
-Then connect the agents the user wants (ask which):
-```bash
-jarvis connect                  # every agent found: claude, claude-desktop, pi
-jarvis connect pi               # or just one
-```
-`connect claude` installs the Jarvis plugin (server plus every skill);
-`connect pi` registers the server and links the skills. Run `jarvis connect`
-again after `uv tool upgrade jarvis`. Each agent starts its own copy of the server; nothing runs in the background.
-Restart the agent to see the new tools. The Claude desktop app gets the tools
-but not the skills.
+`jarvis setup` creates the config, connects every agent it finds (Claude
+Code through the Jarvis plugin, the Claude desktop app, pi with the skills)
+and prints a check of everything else. Then restart the agents and follow the
+`configure` skill: it asks for the folders and blog and fixes the rest through
+Jarvis's tools. `jarvis setup doctor` re-checks; `--fix` repairs (and installs
+missing tools) from a terminal. `jarvis connect <agent>` connects one agent.
 
 ## 2. Where things stand
 ```bash

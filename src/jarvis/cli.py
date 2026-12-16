@@ -152,15 +152,35 @@ def cmd_call(args) -> int:
 
 
 def cmd_first_run(args) -> int:
-    result = setup_mod.init(_path(args))
+    """`jarvis setup`: config, connect every agent found, check the rest."""
+    from . import agents, doctor
+
+    path = _path(args)
+    result = setup_mod.init(path)
     state = "created" if result["created"] else "found"
-    print(f"Config: {result['config']} ({state})")
-    if result["next"]:
-        print("Next:")
-        for step in result["next"]:
-            print(f"  {step}")
-    print("\n" + PLUGIN_HINT)
+    print(f"Config: {result['config']} ({state})\n")
+    for agent in agents.detect():
+        _print_connect(agents.connect(agent.name))
+    print()
+    print(doctor.summary(doctor.run(path)))
+    print(
+        '\nRestart your agents, then ask one to "configure Jarvis": it asks where your '
+        "knowledge base and documents live and which blog to use, and fixes the rest."
+    )
     return 0
+
+
+def cmd_doctor(args) -> int:
+    from . import doctor
+
+    path = _path(args)
+    if args.fix:
+        result = doctor.fix(path, run_commands=sys.stdin.isatty())
+        for item in result["fixed"]:
+            print(f"fixed  {item['check']}: {'ok' if item['ok'] else 'FAILED'}")
+    checks = doctor.run(path)
+    print(doctor.summary(checks))
+    return 0 if all(c["ok"] for c in checks) else 1
 
 
 def _print_connect(result: dict) -> None:
@@ -229,6 +249,8 @@ def cmd_setup(args) -> int:
         return cmd_first_run(args)
     if action == "login":
         return cmd_login(args)
+    if action == "doctor":
+        return cmd_doctor(args)
     if action == "status":
         result = setup_mod.status(path, check=args.check)
     elif action == "types":
@@ -297,6 +319,8 @@ def _setup_parser(sub) -> None:
     s.add_argument("--apply", action="store_true", help="write the suggestions")
     s = ss.add_parser("kb", help="create the knowledge-base vault, or add what it's missing")
     s.add_argument("vault", nargs="?", help="vault name (default: the configured one)")
+    s = ss.add_parser("doctor", help="check everything Jarvis needs here; --fix repairs it")
+    s.add_argument("--fix", action="store_true", help="fix what can be fixed (and install tools)")
     s = ss.add_parser("check", help="contact destinations")
     s.add_argument("instance", nargs="?")
     p.set_defaults(fn=cmd_setup)

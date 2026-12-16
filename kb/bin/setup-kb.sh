@@ -99,8 +99,8 @@ esac
 mkdir -p "$KB_ROOT/inbox"
 ROOT_MD="$KB_ROOT/CLAUDE.md"
 if [[ -L "$ROOT_MD" ]] && [[ "$(readlink "$ROOT_MD")" == */templates/root/CLAUDE.md ]]; then
-  # Our router link. Re-point it if this tooling moved (a reinstall, a new checkout).
-  if [[ "$(readlink "$ROOT_MD")" != "$TPL/root/CLAUDE.md" ]]; then
+  # Our router link. Re-point it only if it's broken (the tooling it named moved away).
+  if [[ ! -e "$ROOT_MD" ]]; then
     ln -sfn "$TPL/root/CLAUDE.md" "$ROOT_MD"
     say "re-linked: ${ROOT_MD#$HOME/} -> ${TPL#$HOME/}/root/CLAUDE.md"
   fi

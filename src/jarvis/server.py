@@ -98,12 +98,18 @@ def build(jarvis: Jarvis) -> MCPServer:
     @_agent_errors
     def settings() -> dict[str, Any]:
         """The user's settings: the knowledge base folder and vault, the documents folder
-        and its areas, the blogs `publish` reaches, and `to_ask`: questions for anything
-        not set up yet. Read this before using a path."""
+        and its areas, the blogs `publish` reaches; `to_ask`: questions for anything not
+        set up yet; `problems`: what's wrong on this machine, each with a fix (`auto`:
+        configure with fix=true does it; `run`: a command to run; `user`: ask the user).
+        Read this before using a path."""
+        from . import doctor
+
         try:
-            return settings_mod.current(_config_path())
+            found = settings_mod.current(_config_path())
+            found["problems"] = [c for c in doctor.run(_config_path()) if not c["ok"]]
         except ConfigError as exc:
             raise JarvisError(str(exc)) from exc
+        return found
 
     @mcp.tool(annotations=ToolAnnotations(destructive_hint=False, idempotent_hint=True))
     @_agent_errors
@@ -136,6 +142,14 @@ def build(jarvis: Jarvis) -> MCPServer:
         create_vault: Annotated[
             bool, Field(description="Create the vault (or add what it's missing) after saving")
         ] = False,
+        fix: Annotated[
+            bool,
+            Field(
+                description="Then apply every automatic fix from `problems`: connect agents, "
+                "repair the kb router and pointer, create the documents folders, set "
+                "Obsidian's template folders. Installs come back in `to_run`"
+            ),
+        ] = False,
     ) -> dict[str, Any]:
         """Save settings the user gave you. Only the values passed change; the config is
         backed up first. Returns the settings afterwards. Never takes a password or token."""
@@ -152,6 +166,13 @@ def build(jarvis: Jarvis) -> MCPServer:
                 blog_url=blog_url,
                 create_vault=create_vault,
             )
+            if fix and "error" not in result:
+                from . import doctor
+
+                fixed = doctor.fix(_config_path())
+                result["fixed"] = fixed["fixed"]
+                result["problems"] = fixed["remaining"]
+                result["to_run"] = [c["run"] for c in fixed["remaining"] if c.get("run")]
         except ConfigError as exc:
             raise JarvisError(str(exc)) from exc
         if not result["ok"] and "error" in result:

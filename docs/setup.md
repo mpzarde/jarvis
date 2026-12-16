@@ -7,11 +7,20 @@ saves them.
 
 ## 1. Install
 ```sh
+brew install uv
 uv tool install "git+ssh://git@github.com/mpzarde/jarvis.git"
 jarvis setup
 ```
-`jarvis setup` creates `~/.config/jarvis/config.toml` with your time zone and
-prints what to do next. `uv tool upgrade jarvis` updates it.
+`jarvis setup` creates `~/.config/jarvis/config.toml` with your time zone,
+connects every agent it finds (below), and prints a check of everything else.
+Then restart your agents and ask one to "configure Jarvis": the `configure`
+skill asks where your knowledge base and documents live and which blog to use,
+saves the answers and fixes the rest (folders, kb links, Obsidian's template
+folders). What's left is your blog login.
+
+`jarvis setup doctor` checks this machine; `jarvis setup doctor --fix` repairs
+what it can and installs missing tools. `uv tool upgrade jarvis` updates
+Jarvis; run `jarvis connect` after.
 
 ## 2. Connect your agents
 Jarvis is a local MCP server over stdio: each agent starts its own copy when it
@@ -65,6 +74,7 @@ Every `jarvis setup <action>` prints JSON with a `next` list.
 | `jarvis setup discover <instance> [--apply]` | Ask the service for settings (e.g. the blog's alias) |
 | `jarvis setup check [instance]` | Contact each destination |
 | `jarvis setup kb [vault]` | Create the knowledge-base vault (or add what it's missing) in the configured folder |
+| `jarvis setup doctor [--fix]` | Check tools, agents, the kb, documents folders, Obsidian settings and blog logins; `--fix` repairs them |
 
 Nobody edits the config by hand. Comments in it survive edits, and every
 write leaves a timestamped backup.
@@ -101,7 +111,7 @@ From a shell: `jarvis call settings`, `jarvis call configure vault=notes`.
 | Tool | Does |
 |---|---|
 | `settings()` | The knowledge base folder and vault, the documents folder and areas, the blogs, and `to_ask`: questions for anything not set up |
-| `configure(kb_root, vault, records, areas, blog, ..., create_vault)` | Save settings the user gave; only what's passed changes; the config is backed up first. Never a password or token |
+| `configure(kb_root, vault, records, areas, blog, ..., create_vault, fix)` | Save settings the user gave; only what's passed changes; the config is backed up first. `fix` then applies every automatic repair. Never a password or token |
 | `publish(destination, title, body, draft)` | Post to a configured destination; `draft` saves it unlisted in the account. Returns the link |
 
 `jarvis call <tool> key=value ...` runs a tool without an agent

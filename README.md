@@ -26,11 +26,8 @@ brew install uv                       # or see https://docs.astral.sh/uv/
 uv tool install "git+ssh://git@github.com/mpzarde/jarvis.git"
 jarvis setup                          # creates ~/.config/jarvis/config.toml
 ```
-Then connect it to your agents:
-```sh
-jarvis connect                        # every one found, or: claude, claude-desktop, pi
-```
-Jarvis is a local MCP server: each agent starts its own copy when it needs it
+`jarvis setup` also connects every agent it finds (`jarvis connect <agent>`
+for one later). Jarvis is a local MCP server: each agent starts its own copy when it needs it
 (no background service, no open port). `connect` registers it and links the
 skills: for Claude Code by installing the Jarvis plugin (server and every
 skill); for pi through `pi mcp add` and `~/.agents/skills`; for the Claude
@@ -38,7 +35,8 @@ desktop app in its config file (its chat gets the tools; skills don't load
 there). Run it again after upgrading Jarvis. Then ask
 your agent to "configure Jarvis": the `configure` skill asks where your
 knowledge base and documents live and which blog to use, saves the answers,
-and can create the vault.
+and fixes everything else (vault, folders, Obsidian settings, links).
+`jarvis setup doctor` shows what's set up and what isn't.
 
 ## What to say
 | Say | Skill |
