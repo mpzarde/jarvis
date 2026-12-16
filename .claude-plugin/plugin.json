@@ -1,6 +1,6 @@
 {
   "name": "jarvis",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Personal system for Claude Code: projects, journal, blog, documents, weekly review and knowledge-base skills, plus a small publish tool",
   "author": { "name": "Martin Zardecki" },
   "repository": "https://github.com/mpzarde/jarvis",

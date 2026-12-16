@@ -98,9 +98,14 @@ esac
 # --- kb root -----------------------------------------------------------------
 mkdir -p "$KB_ROOT/inbox"
 ROOT_MD="$KB_ROOT/CLAUDE.md"
-if [[ -L "$ROOT_MD" || -e "$ROOT_MD" ]]; then
-  [[ "$(readlink "$ROOT_MD" 2>/dev/null)" == "$TPL/root/CLAUDE.md" ]] \
-    || warn "${ROOT_MD#$HOME/} exists and isn't a link to $TPL/root/CLAUDE.md; left as is"
+if [[ -L "$ROOT_MD" ]] && [[ "$(readlink "$ROOT_MD")" == */templates/root/CLAUDE.md ]]; then
+  # Our router link. Re-point it if this tooling moved (a reinstall, a new checkout).
+  if [[ "$(readlink "$ROOT_MD")" != "$TPL/root/CLAUDE.md" ]]; then
+    ln -sfn "$TPL/root/CLAUDE.md" "$ROOT_MD"
+    say "re-linked: ${ROOT_MD#$HOME/} -> ${TPL#$HOME/}/root/CLAUDE.md"
+  fi
+elif [[ -L "$ROOT_MD" || -e "$ROOT_MD" ]]; then
+  warn "${ROOT_MD#$HOME/} exists and isn't a link to the kb router; left as is"
 else
   ln -s "$TPL/root/CLAUDE.md" "$ROOT_MD"
   say "linked: ${ROOT_MD#$HOME/} -> ${TPL#$HOME/}/root/CLAUDE.md"
@@ -133,7 +138,19 @@ GLOBAL="$HOME/.claude/CLAUDE.md"
 MARKER="<!-- kb-pointer:root -->"
 mkdir -p "$HOME/.claude"
 if grep -qF "$MARKER" "$GLOBAL" 2>/dev/null; then
-  :
+  # The pointer names the kb folder; if the kb moved, point it at the new one.
+  OLD_ROOT="$(perl -ne 'if (/^My knowledge base is at (.+?): /) { print $1; exit }' "$GLOBAL")"
+  if [[ -n "$OLD_ROOT" && "$OLD_ROOT" != "$KB_ROOT" ]]; then
+    BACKUP="$GLOBAL.bak-$(date +%Y%m%d%H%M%S)"
+    cp "$GLOBAL" "$BACKUP"
+    # Only inside the pointer block: from the marker to the next blank line.
+    OLD_ROOT="$OLD_ROOT" perl -pi -e '
+      $in = 1 if index($_, "<!-- kb-pointer:root -->") == 0;
+      s/\Q$ENV{OLD_ROOT}\E/$ENV{KB_ROOT}/g if $in;
+      $in = 0 if $in && /^\s*$/ && $. > 1 && !/kb-pointer/;
+    ' "$GLOBAL"
+    say "kb pointer in ~/.claude/CLAUDE.md: $OLD_ROOT -> $KB_ROOT (backup: ${BACKUP#$HOME/})"
+  fi
 else
   { printf '\n%s\n' "$MARKER"; fill "$TPL/global.md"; } >> "$GLOBAL"
   say "added kb pointer to ~/.claude/CLAUDE.md"
@@ -148,6 +165,12 @@ if [[ -n "$HAS_CLI" || -z "$HAS_APP" ]]; then
 else
   echo "  1. Drop files in $KB_ROOT/inbox/, then open $KB_ROOT in the Claude app (Code), \"ingest the inbox\""
 fi
-echo "  2. Obsidian → Open folder as vault → $VAULT, and add it to Obsidian Sync for your other devices"
-echo "     (Settings → Templates → folder: templates, for journal and project notes)"
+if [[ -d "$KB_ROOT/.obsidian" ]]; then
+  # The kb folder is itself the Obsidian vault; this vault is a folder in it.
+  echo "  2. Obsidian (vault $KB_ROOT): Templates folder $NAME/templates; Daily notes folder"
+  echo "     $NAME/journal, format YYYY-MM-DD, template $NAME/templates/journal"
+else
+  echo "  2. Obsidian → Open folder as vault → $VAULT, and add it to Obsidian Sync for your other devices"
+  echo "     (Templates folder: templates; Daily notes folder: journal, template templates/journal)"
+fi
 echo "  3. The kb skills come with the Jarvis plugin; in Claude Code: /plugin install jarvis@jarvis"

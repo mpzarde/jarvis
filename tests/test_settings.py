@@ -122,3 +122,20 @@ def test_status_includes_settings(cfg):
     assert out["settings"]["kb"]["vault"]["value"] == "personal"
     assert out["to_ask"] and any("configure" in n for n in out["next"])
     json.dumps(out)
+
+
+def test_moving_the_kb_updates_pointer_and_router(cfg, tmp_path):
+    old, new = tmp_path / "old", tmp_path / "new"
+    assert st.configure(cfg, kb_root=str(old), create_vault=True)["ok"]
+    claude_md = cfg.parents[2] / ".claude" / "CLAUDE.md"
+    claude_md.write_text(claude_md.read_text() + f"- mine\n\n## Notes\nold copy at {old}\n")
+    new.mkdir()
+    (new / "CLAUDE.md").symlink_to(tmp_path / "gone" / "jarvis" / "_kb/templates/root/CLAUDE.md")
+    r = st.configure(cfg, kb_root=str(new), create_vault=True)
+    assert r["ok"], r["vault"]["output"]
+    text = claude_md.read_text()
+    pointer, _, rest = text.partition("## Notes")
+    assert str(new) in pointer and str(old) not in pointer and "- mine" in pointer
+    assert rest == f"\nold copy at {old}\n"  # outside the pointer block: untouched
+    assert (new / "CLAUDE.md").resolve() == (st.kb_tooling() / "templates/root/CLAUDE.md").resolve()
+    assert list(claude_md.parent.glob("CLAUDE.md.bak-*"))
