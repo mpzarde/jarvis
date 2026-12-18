@@ -1,5 +1,7 @@
 # Jarvis
 
+> My personal setup, shared as an example; built for my own workflow.
+
 A personal system for Claude Code. Jarvis is:
 - **Skills** for the work done at a desktop: `projects`, `journal`, `blog`,
   `documents`, `weekly-review`, and the knowledge-base skills `kb-ingest`,
