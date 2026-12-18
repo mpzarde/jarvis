@@ -111,3 +111,13 @@ def test_connect_pi_offers_no_zip(monkeypatch, capsys):
     )
     assert main(["connect", "pi"]) == 0
     assert "Plugin zip" not in capsys.readouterr().out
+
+
+def test_serve_starts_a_config_on_a_new_machine(tmp_path, monkeypatch):
+    from jarvis import server
+
+    ran = []
+    monkeypatch.setattr(server, "build", lambda jarvis: type("S", (), {"run": ran.append})())
+    path = tmp_path / "jarvis" / "config.toml"
+    assert main(["--config", str(path), "serve"]) == 0
+    assert path.exists() and ran == ["stdio"]

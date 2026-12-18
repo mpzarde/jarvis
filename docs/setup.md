@@ -53,8 +53,17 @@ jarvis`, or delete the `jarvis` entry in the desktop app's config.
 /plugin install jarvis@jarvis
 ```
 The plugin (`.claude-plugin/plugin.json`) brings every skill in `skills/` and
-starts the server with `jarvis serve`, so the `jarvis` command must be on the
-PATH. Restart Claude Code after installing. Skills can be called by name, e.g.
+starts the server through `.claude-plugin/serve.sh`, so a machine needs no
+install step of its own: the first start installs uv (from astral.sh) if it's
+missing and Jarvis (`uv tool install` from GitHub), and a start after the plugin
+is updated upgrades Jarvis when the installed copy is older. A `jarvis` already
+on the PATH that is as new as the plugin (e.g. one installed from a checkout) is
+used as it is, and `jarvis serve` starts a config (as `jarvis setup init`) if
+there is none, so the `configure` skill can take it from there. `JARVIS_SOURCE`
+installs from somewhere else, e.g. a checkout. The first start takes a little
+while; if the app gives up waiting, the next start finds Jarvis installed. Mac
+and Linux only (it's a `sh` script); on Windows install Jarvis by hand. Restart
+Claude Code after installing. Skills can be called by name, e.g.
 `/jarvis:projects`, or just asked for in plain words.
 
 `jarvis connect claude` installs it for you (from GitHub, or from this checkout
@@ -71,8 +80,8 @@ jarvis package                 # dist/ in a checkout, else ~/Downloads
 ```
 Then, at claude.ai or in the desktop app: Customize > Plugins > Add > Upload
 plugin, and turn it on. It syncs to your account as `jarvis@synced`. The skills
-work everywhere. The `jarvis serve` tool (publish, settings, configure) runs
-only where the app starts local commands: Claude Code and Cowork on this Mac,
+work everywhere. The `jarvis serve` tool (publish, settings, configure) installs
+itself on first use (see above) and runs only where the app starts local commands: Claude Code and Cowork on this Mac,
 not chat. `jarvis package` refuses a skill whose frontmatter claude.ai would
 reject (only `name` and `description` are used here). Upload again after
 changing a skill. If the marketplace plugin is installed too, Claude Code

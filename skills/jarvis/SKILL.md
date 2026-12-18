@@ -26,7 +26,10 @@ hand. Every `jarvis setup <action>` prints JSON with a `next` list: follow it.
 ```bash
 jarvis --version
 ```
-If that fails, install it with uv (if uv is missing: `brew install uv`, or see
+Where the Jarvis plugin is on (Claude Code, or the desktop app with the zip
+uploaded), its server installs Jarvis by itself on first start, at
+`~/.local/bin/jarvis`, so look there too before installing. If that fails,
+install it with uv (if uv is missing: `brew install uv`, or see
 https://docs.astral.sh/uv/), then run `jarvis setup`:
 ```bash
 uv tool install "git+ssh://git@github.com/mpzarde/jarvis.git"

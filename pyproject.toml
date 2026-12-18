@@ -1,6 +1,6 @@
 [project]
 name = "jarvis"
-version = "0.4.1"
+version = "0.4.2"
 description = "Jarvis: Claude Code skills, knowledge-base tooling and a small publish tool for a personal system"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -34,6 +34,7 @@ packages = ["src/jarvis"]
 "kb" = "jarvis/_kb"
 ".claude-plugin/plugin.json" = "jarvis/_plugin/plugin.json"
 ".claude-plugin/icon.png" = "jarvis/_plugin/icon.png"
+".claude-plugin/serve.sh" = "jarvis/_plugin/serve.sh"
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "skills", "kb", ".claude-plugin", "tests", "README.md", "docs"]

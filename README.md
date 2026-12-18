@@ -21,6 +21,10 @@ Why it's shaped this way: [docs/requirements.md](docs/requirements.md). What's
 next: [docs/roadmap.md](docs/roadmap.md).
 
 ## Install
+On a Mac or Linux machine where your claude.ai account already has the Jarvis
+plugin (uploaded once, see below), there's nothing to install: the plugin's
+server installs uv and Jarvis itself the first time an agent starts it. To set
+one up from scratch, or to get the `jarvis` command in a terminal:
 ```sh
 brew install uv                       # or see https://docs.astral.sh/uv/
 uv tool install "git+ssh://git@github.com/mpzarde/jarvis.git"

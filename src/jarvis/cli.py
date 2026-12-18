@@ -62,6 +62,9 @@ PLUGIN_HINT = (
 def cmd_serve(args) -> int:
     from .server import build
 
+    # A new machine has no config yet: start one (as `jarvis setup init` would), so
+    # the server comes up and the configure skill can fill it in by asking.
+    setup_mod.init(_path(args))
     build(_jarvis(args)).run("stdio")
     return 0
 

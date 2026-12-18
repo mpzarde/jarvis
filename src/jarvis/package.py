@@ -92,7 +92,7 @@ def check_skill(folder: str, text: str) -> list[str]:
 
 def build(out_dir: Path, manifest_path: Path | None = None, skills_dir: Path | None = None) -> Path:
     """Write <out_dir>/jarvis-<version>.zip holding the plugin folder: its
-    .claude-plugin/plugin.json (and icon.png), and skills/. Raises PackageError if a skill
+    .claude-plugin/plugin.json (and icon.png, serve.sh), and skills/. Raises PackageError if a skill
     would be refused."""
     if manifest_path is None or skills_dir is None:
         manifest_path, skills_dir = sources()
@@ -107,10 +107,11 @@ def build(out_dir: Path, manifest_path: Path | None = None, skills_dir: Path | N
     if problems:
         raise PackageError("; ".join(problems))
 
-    icon = manifest_path.parent / "icon.png"  # beside the manifest, here and installed
+    # The icon and the server's launcher sit beside the manifest, here and installed.
     files = [(manifest_path, ".claude-plugin/plugin.json")]
-    if icon.is_file():
-        files.append((icon, ".claude-plugin/icon.png"))
+    for extra in ("icon.png", "serve.sh"):
+        if (manifest_path.parent / extra).is_file():
+            files.append((manifest_path.parent / extra, f".claude-plugin/{extra}"))
     files += [
         (p, f"skills/{p.relative_to(skills_dir).as_posix()}")
         for p in sorted(skills_dir.rglob("*"))

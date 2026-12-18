@@ -76,6 +76,7 @@ def test_offer_builds_from_this_checkout(tmp_path):
     names = zipfile.ZipFile(offer["zip"]).namelist()
     assert "jarvis/.claude-plugin/plugin.json" in names
     assert "jarvis/.claude-plugin/icon.png" in names
+    assert "jarvis/.claude-plugin/serve.sh" in names
 
 
 def test_offer_reports_instead_of_raising(tmp_path, monkeypatch):

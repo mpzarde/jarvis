@@ -22,10 +22,11 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(secret_entry, "keyring_usable", lambda: False)
     monkeypatch.setattr(agents.sys, "platform", "darwin")
     real_which = agents.shutil.which
+    installed = {"pi"} | {t[0] for t in doctor.TOOLS}  # whatever this machine has
     monkeypatch.setattr(  # pi installed; claude not (so the real one isn't touched)
         agents.shutil,
         "which",
-        lambda n: f"/bin/{n}" if n == "pi" else None if n == "claude" else real_which(n),
+        lambda n: f"/bin/{n}" if n in installed else None if n == "claude" else real_which(n),
     )
     ran: list[list[str]] = []
 
