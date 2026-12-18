@@ -1,6 +1,7 @@
 import asyncio
 import json
 import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -131,3 +132,46 @@ def test_settings_and_configure_tools_carry_problems_and_fixes(env):
     assert (records / "Inbox").is_dir()
     assert any(f["check"] == "agent:pi" and f["ok"] for f in out["fixed"])
     assert "to_run" in out
+
+
+def test_a_synced_copy_of_the_router_is_fine_and_an_old_one_is_updated(env):
+    """The whole kb folder as one Obsidian Sync vault: the router arrives as a plain copy."""
+    home, path, tmp = env
+    kb = tmp / "kb"
+    st.configure(path, kb_root=str(kb), create_vault=True)
+    router = kb / "CLAUDE.md"
+    current = doctor.router_template().read_text()
+    router.unlink()
+    router.write_text(current)
+    assert "kb:router" not in failing(path)
+    assert "current copy" in next(c for c in doctor.run(path) if c["check"] == "kb:router")["detail"]
+
+    router.write_text("# an older router\n")
+    bad = failing(path)["kb:router"]
+    assert bad["auto"] == "router" and "older" in bad["detail"]
+    result = doctor.fix(path, home=home)
+    fixed = next(f for f in result["fixed"] if f["check"] == "kb:router")
+    assert router.read_text() == current and not router.is_symlink()
+    assert Path(fixed["backup"]).read_text() == "# an older router\n"
+    assert "kb:router" not in failing(path)
+
+
+def test_a_router_that_isnt_ours_is_left_alone(env):
+    home, path, tmp = env
+    kb = tmp / "kb"
+    st.configure(path, kb_root=str(kb), create_vault=True)
+    router = kb / "CLAUDE.md"
+    router.unlink()
+    (tmp / "mine.md").write_text("mine\n")
+    router.symlink_to(tmp / "mine.md")
+    assert failing(path)["kb:router"]["auto"] == "kb"
+    assert doctor.fix_router(st.current(path)) == {"ok": False}
+    assert (tmp / "mine.md").read_text() == "mine\n"
+
+
+def test_same_path_ignores_how_the_kb_is_reached(tmp_path):
+    real = tmp_path / "KnowHow"
+    real.mkdir()
+    (tmp_path / "link").symlink_to(real)
+    assert doctor.same_path(tmp_path / "link", real)
+    assert not doctor.same_path(tmp_path / "other", real)

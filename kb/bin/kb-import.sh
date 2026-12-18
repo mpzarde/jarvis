@@ -14,13 +14,17 @@ set -euo pipefail
 usage() { sed -n '2,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 die()   { echo "$*" >&2; exit 1; }
 
+# The real path of a folder, in its on-disk case: bash's own pwd keeps the case it
+# was given (~/Documents/knowhow), the external one doesn't (~/Documents/KnowHow).
+realdir() { (cd "$1" && env pwd -P); }
+
 KB_ROOT="${KB_ROOT:-$HOME/Documents/knowhow}"
-[[ -d "$KB_ROOT" ]] && KB_ROOT="$(cd "$KB_ROOT" && pwd -P)"
+[[ -d "$KB_ROOT" ]] && KB_ROOT="$(realdir "$KB_ROOT")"
 
 # resolve <src>, refuse the kb or anything inside it
 src_dir() {
   [[ -d "$1" ]] || die "not a folder: $1"
-  local s; s="$(cd "$1" && pwd -P)"
+  local s; s="$(realdir "$1")"
   case "$s/" in "$KB_ROOT/"*) die "$s is inside the kb ($KB_ROOT); nothing to import" ;; esac
   echo "$s"
 }

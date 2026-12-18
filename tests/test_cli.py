@@ -121,3 +121,18 @@ def test_serve_starts_a_config_on_a_new_machine(tmp_path, monkeypatch):
     path = tmp_path / "jarvis" / "config.toml"
     assert main(["--config", str(path), "serve"]) == 0
     assert path.exists() and ran == ["stdio"]
+
+
+def test_kb_import_runs_the_script_on_the_configured_kb(tmp_path, monkeypatch):
+    import subprocess
+
+    calls = []
+    monkeypatch.setattr(
+        subprocess, "run", lambda argv, env, check: calls.append((argv, env)) or type("P", (), {"returncode": 0})()
+    )
+    path = tmp_path / "config.toml"
+    path.write_text(f'[kb]\nroot = "{tmp_path / "kb"}"\n')
+    assert main(["--config", str(path), "kb", "import", "scan", "/notes"]) == 0
+    argv, env = calls[0]
+    assert argv[1].endswith("bin/kb-import.sh") and argv[2:] == ["scan", "/notes"]
+    assert env["KB_ROOT"] == str(tmp_path / "kb")

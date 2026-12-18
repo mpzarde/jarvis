@@ -7,6 +7,8 @@
 # Vaults reach other devices by Obsidian Sync. Run this once on each new machine
 # after Sync has brought a vault in: it puts back the router (a symlink) and the
 # pointer in ~/.claude/CLAUDE.md. The kb skills come from the Jarvis plugin.
+# If the whole kb folder is one synced vault, Sync brings the router as a plain
+# copy (it doesn't keep symlinks); a current copy is fine as it is.
 # KB_USER: the name the agent uses for you (default: first word of git user.name, else asked).
 # KB_ROOT: the kb folder (default: ~/Documents/knowhow). Refused if iCloud syncs it.
 # Safe to re-run: never overwrites existing files.
@@ -104,6 +106,11 @@ if [[ -L "$ROOT_MD" ]] && [[ "$(readlink "$ROOT_MD")" == */templates/root/CLAUDE
     ln -sfn "$TPL/root/CLAUDE.md" "$ROOT_MD"
     say "re-linked: ${ROOT_MD#$HOME/} -> ${TPL#$HOME/}/root/CLAUDE.md"
   fi
+elif [[ ! -L "$ROOT_MD" && -f "$ROOT_MD" ]] && cmp -s "$ROOT_MD" "$TPL/root/CLAUDE.md"; then
+  : # a current copy of the router, as Obsidian Sync brings it
+elif [[ ! -L "$ROOT_MD" && -f "$ROOT_MD" ]]; then
+  warn "${ROOT_MD#$HOME/} is a copy of an older kb router; left as is"
+  printf '      %s\n' "jarvis setup doctor --fix updates it (after a backup)"
 elif [[ -L "$ROOT_MD" || -e "$ROOT_MD" ]]; then
   warn "${ROOT_MD#$HOME/} exists and isn't a link to the kb router; left as is"
 else
@@ -140,7 +147,8 @@ mkdir -p "$HOME/.claude"
 if grep -qF "$MARKER" "$GLOBAL" 2>/dev/null; then
   # The pointer names the kb folder; if the kb moved, point it at the new one.
   OLD_ROOT="$(perl -ne 'if (/^My knowledge base is at (.+?): /) { print $1; exit }' "$GLOBAL")"
-  if [[ -n "$OLD_ROOT" && "$OLD_ROOT" != "$KB_ROOT" ]]; then
+  # -ef: the same folder, whatever the case (~/Documents/knowhow is .../KnowHow on a Mac).
+  if [[ -n "$OLD_ROOT" && "$OLD_ROOT" != "$KB_ROOT" && ! "$OLD_ROOT" -ef "$KB_ROOT" ]]; then
     BACKUP="$GLOBAL.bak-$(date +%Y%m%d%H%M%S)"
     cp "$GLOBAL" "$BACKUP"
     # Only inside the pointer block: from the marker to the next blank line.

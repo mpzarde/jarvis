@@ -50,7 +50,8 @@ anything if a required one is missing, and prints install commands
    `~/Documents/knowhow/personal`, and adds a pointer to `~/.claude/CLAUDE.md`
    so Claude checks the kb from any project.
 2. **Add it to Obsidian Sync**: Obsidian → Open folder as vault, then turn on
-   Sync for it.
+   Sync for it. Or open the whole kb folder as one vault and sync that: the
+   domain vaults are then its subfolders.
 3. **Add a source.** Drop a file (PDF, doc, note, web clip) in `~/Documents/knowhow/inbox/`.
 4. **Ingest it**
    ```
@@ -85,8 +86,9 @@ cd ~/Documents/knowhow && claude
    checking in between. Your notes become sources; the wiki is written
    from them, citing back to each note.
 
-The `kb-import` skill does this; the
-scan and copy are `bin/kb-import.sh` if you want to run them yourself.
+The `kb-import` skill does this; the scan and copy are `jarvis kb import
+scan|copy` (which runs `bin/kb-import.sh` on your kb folder) if you want to run
+them yourself.
 
 ## Adding a domain
 
@@ -135,6 +137,10 @@ Live notes in `<vault>/handoffs/` travel with the vault through Obsidian Sync.
   own after setup; edit them there. Re-running `setup-kb.sh <name>` adds
   files a vault is missing (like a new template) but never changes existing ones.
   The router is the exception: it's a symlink, so pulling jarvis updates it.
+  If the whole kb folder is one Obsidian Sync vault, Sync brings the router to
+  other machines as a plain copy (it doesn't keep symlinks). A current copy is
+  fine; `jarvis setup doctor --fix` (or `configure` with `fix: true`) updates an
+  old one in place, keeping a backup beside it.
 - **History** is Obsidian Sync's per-file version history.
 - `KB_USER` sets the name Claude uses for you (default: first word of
   `git config user.name`). `KB_ROOT` moves the kb (default `~/Documents/knowhow`).

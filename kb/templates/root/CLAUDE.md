@@ -30,15 +30,14 @@ it, in the session or in the current project's `CLAUDE.md`
 - Handoff notes (`handoff-<id>.md`, with `repo:` and `branch:` in their
   frontmatter) go to `raw/handoffs/<repo>/<id>.md` in the vault, so ingest
   treats them as project notes.
-- If none fits, ask whether to create a vault (`jarvis setup kb <name>`, or `setup-kb.sh <name>` next to
-  `kb-import.sh` below). If more than one fits, or you're unsure, ask.
+- If none fits, ask whether to create a vault (`jarvis setup kb <name>`).
+  If more than one fits, or you're unsure, ask.
 
 ## Import an existing vault
 When the user asks to import or convert a notes vault or folder, it's copied,
 never moved or changed. Anything inside this kb folder can't be imported.
-- The tool is `kb/bin/kb-import.sh` in the jarvis repo, found through this
-  file's symlink: `"$(dirname "$(readlink CLAUDE.md)")/../../bin/kb-import.sh"`.
-- Scan it: `kb-import.sh scan <path>`. `(root)` is the files at its top only;
+- The tool is `jarvis kb import` (it knows where this kb folder is).
+- Scan it: `jarvis kb import scan <path>`. `(root)` is the files at its top only;
   subfolders are separate entries.
 - Ask which entries to include and which vault each goes to (suggest one from
   a few sample notes). If none fits, offer `jarvis setup kb <name>`.

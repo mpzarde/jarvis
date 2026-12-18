@@ -6,11 +6,10 @@ Non-destructive: the original is only read, never changed, and nothing already
 in a vault is overwritten. Anything inside the kb folder can't be imported.
 
 The kb root is `kb.root.path` from Jarvis's `settings` tool (shell: `jarvis
-call settings`). The tool is `kb-import.sh`, found through the root's
-`CLAUDE.md` symlink into Jarvis's kb tooling:
-`"$(dirname "$(readlink <kb root>/CLAUDE.md)")/../../bin/kb-import.sh"`.
+call settings`). The tool is `jarvis kb import`, which runs Jarvis's
+`kb-import.sh` on that kb folder.
 
-1. **Scan**: `kb-import.sh scan <path>`. Show the table. `(root)` is only the
+1. **Scan**: `jarvis kb import scan <path>`. Show the table. `(root)` is only the
    files at the top of the vault, not its subfolders. Dot-folders (`.obsidian`,
    `.trash`) are never imported. The IMPORTED column shows folders already copied.
 2. **Ask** which entries to include and which vault each goes to (suggest one
@@ -20,7 +19,7 @@ call settings`). The tool is `kb-import.sh`, found through the root's
      domain and ones that look like templates or tool config.
    - Flag large folders (attachments especially): Obsidian Sync carries
      them to every device.
-3. **Copy**: `kb-import.sh copy <path> <vault> <folder>...` (`.` for root).
+3. **Copy**: `jarvis kb import copy <path> <vault> <folder>...` (`.` for root).
    Files land in `raw/<source-name>/<folder>/` (root files in `_root/`).
    Log `YYYY-MM-DD | import | <src>: <folders>` in the vault's `log.md`.
 4. **Ingest one entry at a time** with the `kb-ingest` skill, naming its

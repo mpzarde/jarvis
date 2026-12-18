@@ -30,7 +30,9 @@ the default and say what it's for; accept "the default" or a short answer.
 Check a folder exists before suggesting it. Never invent a path or a name.
 
 - **Knowledge base folder** (`kb_root`): where the vaults live. Not in an
-  iCloud- or Dropbox-synced folder: vaults use Obsidian Sync.
+  iCloud- or Dropbox-synced folder: vaults use Obsidian Sync, either each
+  vault (e.g. `personal/`) as its own Obsidian vault, or the whole kb folder
+  as one synced vault with the domain vaults as subfolders. Both work.
 - **Personal vault** (`vault`): lowercase-kebab name, e.g. `personal`. It
   holds the wiki, `journal/` and `projects/`. If it doesn't exist, ask whether
   to create it (`create_vault: true`).
@@ -47,7 +49,8 @@ Check a folder exists before suggesting it. Never invent a path or a name.
 Read the answers back in a short list. On yes, call `configure` with only the
 values that change, plus `fix: true`. It validates them (and refuses with a
 reason you pass on), backs up the config, then applies every automatic fix:
-connects the agents found, links the kb router and updates the pointer in
+connects the agents found, links the kb router (or updates a synced copy of
+it that's out of date, keeping a backup) and updates the pointer in
 `~/.claude/CLAUDE.md`, creates the documents folder and its `Inbox`, and sets
 Obsidian's Templates and Daily notes folders when Obsidian has none yet. It
 returns what it fixed and what's left.

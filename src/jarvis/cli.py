@@ -8,6 +8,7 @@ Setup commands print JSON.
     jarvis serve                 run the MCP server on stdio (the plugin starts it)
     jarvis providers             check every destination (human-readable)
     jarvis call <tool> k=v ...   call one MCP tool by hand (k=@file, k:=json, or -)
+    jarvis kb import scan <src>  scan a notes vault to import (then: copy <src> <vault> <folder>...)
     jarvis package [--out DIR]   zip the plugin to upload to claude.ai (Customize > Plugins)
     jarvis --skill [name]        print a skill (default: jarvis, the setup skill)
 """
@@ -18,6 +19,7 @@ import argparse
 import asyncio
 import getpass
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -67,6 +69,21 @@ def cmd_serve(args) -> int:
     setup_mod.init(_path(args))
     build(_jarvis(args)).run("stdio")
     return 0
+
+
+def cmd_kb(args) -> int:
+    """Run the bundled kb-import.sh on the configured kb folder; its output as is."""
+    import subprocess
+
+    from . import settings as settings_mod
+
+    script = settings_mod.kb_tooling() / "bin" / "kb-import.sh"
+    if sys.platform == "win32":
+        print("kb-import.sh needs bash: run it in WSL or Git Bash", file=sys.stderr)
+        return 2
+    root = settings_mod.current(_path(args))["kb"]["root"]["path"]
+    env = {**os.environ, "KB_ROOT": root}
+    return subprocess.run(["bash", str(script), *args.args], env=env, check=False).returncode
 
 
 def cmd_providers(args) -> int:
@@ -394,6 +411,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("tool")
     p.add_argument("arguments", nargs="*", help="key=value, key=@file, key:=json, {...} or -")
     p.set_defaults(fn=cmd_call)
+    p = sub.add_parser("kb", help="knowledge-base tools")
+    kb = p.add_subparsers(dest="kb_command", required=True)
+    k = kb.add_parser(
+        "import",
+        help="scan a notes vault, or copy its folders into a kb vault (kb-import.sh)",
+        description="jarvis kb import scan <src> | copy <src> <vault> <folder>...",
+    )
+    k.add_argument("args", nargs=argparse.REMAINDER, help="scan <src> | copy <src> <vault> <folder>...")
+    k.set_defaults(fn=cmd_kb)
     p = sub.add_parser("package", help="zip the plugin to upload to claude.ai")
     p.add_argument("--out", type=Path, help="folder for the zip (default: dist/ in the checkout)")
     p.set_defaults(fn=cmd_package)

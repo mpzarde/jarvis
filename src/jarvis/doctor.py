@@ -8,15 +8,19 @@ Each check returns {"check", "ok", "detail"} and, when not ok, one fix:
   (`brew install ...`). `doctor --fix` runs them; the MCP tool hands them back.
 - "user": only the user can do it (a login; a choice the configure skill asks).
 
-Nothing is deleted or overwritten: existing Obsidian settings are kept, and the
-kb setup only adds files.
+Nothing is deleted: existing Obsidian settings are kept, and the kb setup only
+adds files. The one overwrite is a plain-file copy of the kb router that is out of
+date (Obsidian Sync carries the router as a copy, since it doesn't keep symlinks):
+it's updated in place after a backup beside it.
 """
 
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -116,6 +120,60 @@ def _pointer_root(home: Path) -> str | None:
     return None
 
 
+def same_path(a: Path, b: Path) -> bool:
+    """Whether two paths name the same place, whatever their case on a case-insensitive
+    disk (macOS: ~/Documents/knowhow is ~/Documents/KnowHow)."""
+    a, b = a.expanduser(), b.expanduser()
+    if a == b:
+        return True
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def router_template() -> Path:
+    return settings_mod.kb_tooling() / "templates" / "root" / "CLAUDE.md"
+
+
+def router_state(router: Path) -> str:
+    """The kb root's CLAUDE.md: "linked" (a link to Jarvis's router), "copy" (a plain
+    file matching it, as Obsidian Sync brings it), "outdated" (a plain file that
+    differs), "missing", or "broken" (a dangling link, or a link to something else)."""
+    if router.is_symlink():
+        target_ok = router.exists() and router.resolve().as_posix().endswith(
+            "templates/root/CLAUDE.md"
+        )
+        return "linked" if target_ok else "broken"
+    if not router.exists():
+        return "missing"
+    template = router_template()
+    if template.is_file() and router.read_bytes() == template.read_bytes():
+        return "copy"
+    return "outdated"
+
+
+ROUTER_DETAIL = {
+    "linked": "links to Jarvis's kb router",
+    "copy": "is a current copy of Jarvis's kb router",
+    "outdated": "is a copy of an older kb router",
+    "missing": "is missing",
+    "broken": "is a broken link, or a link to something else",
+}
+
+
+def fix_router(found: dict[str, Any]) -> dict[str, Any]:
+    """Bring a plain-file router up to date: back it up beside itself, then write the
+    current router over it. Leaves anything but an outdated copy alone."""
+    router = Path(found["kb"]["root"]["path"]) / "CLAUDE.md"
+    if router_state(router) != "outdated":
+        return {"ok": router_state(router) in ("linked", "copy")}
+    backup = router.with_name(f"CLAUDE.md.bak-{datetime.now():%Y%m%d%H%M%S}")
+    shutil.copy2(router, backup)
+    router.write_bytes(router_template().read_bytes())
+    return {"ok": True, "updated": str(router), "backup": str(backup)}
+
+
 def _obsidian_vault(root: Path, vault: Path) -> Path | None:
     """The Obsidian vault holding the personal vault: itself, or the kb folder."""
     for candidate in (vault, root):
@@ -154,17 +212,17 @@ def check_kb(found: dict[str, Any], home: Path | None = None) -> list[dict[str, 
     out.append(_check("kb:vault", True, f"vault at {vault}"))
 
     router = root / "CLAUDE.md"
-    # Any working link to a Jarvis kb router will do (installed copy or a checkout).
-    linked = (
-        router.is_symlink()
-        and router.exists()
-        and router.resolve().as_posix().endswith("templates/root/CLAUDE.md")
+    # A working link to a Jarvis kb router (installed copy or a checkout) will do, and so
+    # will a plain copy of the current one: Obsidian Sync carries the router as a copy
+    # when the whole kb folder is one synced vault.
+    state = router_state(router)
+    fixer = "router" if state == "outdated" else "kb"
+    out.append(
+        _check("kb:router", state in ("linked", "copy"), f"{router} {ROUTER_DETAIL[state]}", auto=fixer)
     )
-    detail = f"{router} " + ("links to Jarvis's kb router" if linked else "is missing or broken")
-    out.append(_check("kb:router", linked, detail, auto="kb"))
 
     pointer = _pointer_root(home)
-    ok = pointer is not None and Path(pointer).expanduser() == root
+    ok = pointer is not None and same_path(Path(pointer), root)
     detail = f"~/.claude/CLAUDE.md points at {pointer or 'nothing'}"
     out.append(_check("kb:pointer", ok, detail, auto="kb"))
 
@@ -284,6 +342,8 @@ def fix(path: Path, run_commands: bool = False, home: Path | None = None) -> dic
             done.append({"check": "kb", "ok": result["ok"]})
         elif kind == "kb":
             continue
+        elif kind == "router":
+            done.append({"check": c["check"], **fix_router(found)})
         elif kind == "folders":
             inbox = Path(found["documents"]["root"]["path"]) / "Inbox"
             inbox.mkdir(parents=True, exist_ok=True)
