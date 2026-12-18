@@ -27,13 +27,17 @@ Jarvis is a local MCP server over stdio: each agent starts its own copy when it
 needs it. Nothing runs in the background or listens on a port.
 ```sh
 jarvis connect                  # every agent found
-jarvis connect pi               # or one: claude, claude-desktop, pi
+jarvis connect pi               # or one: claude (every Claude app), pi
 ```
 | Agent | Server | Skills |
 |---|---|---|
 | Claude Code | installs the Jarvis plugin (below); if that fails, `claude mcp add --scope user` | the plugin; if it failed, links in `~/.claude/skills` |
-| Claude desktop app | an entry in `claude_desktop_config.json` (backed up first) | not loaded by its chat |
+| Claude desktop app | an entry in `claude_desktop_config.json` (backed up first) | the plugin zip, if you upload it (below) |
 | pi | `pi mcp add jarvis --exposure direct` | links in `~/.agents/skills` |
+
+`claude` and `claude-desktop` go together: naming either connects every Claude
+app installed, then builds the plugin zip and says how to upload it. Uploading
+is up to you.
 
 The server is registered by its full path, since apps opened from the Dock
 don't see `~/.local/bin`. A same-named entry or skill that isn't Jarvis's is
@@ -57,6 +61,22 @@ PATH. Restart Claude Code after installing. Skills can be called by name, e.g.
 when run from one), and leaves it be once it's there; update it with
 `claude plugin update jarvis@jarvis`. `jarvis --skill
 <name>` prints a skill for any other client.
+
+### Uploading the plugin to claude.ai
+Skills reach the Claude desktop app (chat, Code tab, Cowork) only through your
+claude.ai account. `jarvis connect claude` builds the zip for you; to build it
+alone:
+```
+jarvis package                 # dist/ in a checkout, else ~/Downloads
+```
+Then, at claude.ai or in the desktop app: Customize > Plugins > Add > Upload
+plugin, and turn it on. It syncs to your account as `jarvis@synced`. The skills
+work everywhere. The `jarvis serve` tool (publish, settings, configure) runs
+only where the app starts local commands: Claude Code and Cowork on this Mac,
+not chat. `jarvis package` refuses a skill whose frontmatter claude.ai would
+reject (only `name` and `description` are used here). Upload again after
+changing a skill. If the marketplace plugin is installed too, Claude Code
+loads both copies, so keep only one of them.
 
 ## 3. Setup commands
 Every `jarvis setup <action>` prints JSON with a `next` list.

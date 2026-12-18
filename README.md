@@ -31,8 +31,11 @@ for one later). Jarvis is a local MCP server: each agent starts its own copy whe
 (no background service, no open port). `connect` registers it and links the
 skills: for Claude Code by installing the Jarvis plugin (server and every
 skill); for pi through `pi mcp add` and `~/.agents/skills`; for the Claude
-desktop app in its config file (its chat gets the tools; skills don't load
-there). Run it again after upgrading Jarvis. Then ask
+desktop app in its config file (its chat gets the tools). Connecting either
+Claude agent connects both, and builds a plugin zip you can upload to your
+claude.ai account (Customize > Plugins) to get the skills in the desktop app
+and Cowork too; `jarvis package` builds it on its own. Run it again after
+upgrading Jarvis. Then ask
 your agent to "configure Jarvis": the `configure` skill asks where your
 knowledge base and documents live and which blog to use, saves the answers,
 and fixes everything else (vault, folders, Obsidian settings, links).

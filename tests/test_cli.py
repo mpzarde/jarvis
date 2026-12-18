@@ -80,3 +80,34 @@ def test_retired_commands_are_gone(capsys):
     for argv in (["run", "morning"], ["setup", "schedule", "morning"]):
         with pytest.raises(SystemExit):
             main(argv)
+
+
+def test_connect_claude_connects_every_claude_app_and_offers_the_zip(
+    tmp_path, monkeypatch, capsys
+):
+    from jarvis import agents, package
+
+    connected = []
+    monkeypatch.setattr(agents, "expand", lambda names: ["claude", "claude-desktop"])
+    monkeypatch.setattr(
+        agents,
+        "connect",
+        lambda name, force=False: connected.append(name)
+        or {"agent": name, "label": name, "ok": True},
+    )
+    monkeypatch.setattr(package, "default_out_dir", lambda: tmp_path)
+    assert main(["connect", "claude"]) == 0
+    assert connected == ["claude", "claude-desktop"]
+    out = capsys.readouterr().out
+    assert f"Plugin zip: {tmp_path}" in out and "Upload plugin" in out
+
+
+def test_connect_pi_offers_no_zip(monkeypatch, capsys):
+    from jarvis import agents
+
+    monkeypatch.setattr(agents, "expand", lambda names: ["pi"])
+    monkeypatch.setattr(
+        agents, "connect", lambda name, force=False: {"agent": name, "label": name, "ok": True}
+    )
+    assert main(["connect", "pi"]) == 0
+    assert "Plugin zip" not in capsys.readouterr().out

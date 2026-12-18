@@ -32,9 +32,10 @@ packages = ["src/jarvis"]
 [tool.hatch.build.targets.wheel.force-include]
 "skills" = "jarvis/_skills"
 "kb" = "jarvis/_kb"
+".claude-plugin/plugin.json" = "jarvis/_plugin/plugin.json"
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "skills", "kb", "tests", "README.md", "docs"]
+include = ["src", "skills", "kb", ".claude-plugin", "tests", "README.md", "docs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

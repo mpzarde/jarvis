@@ -6,8 +6,11 @@ needs it; nothing runs in the background and nothing listens on a port.
 - Claude Code: installs the Jarvis plugin, which brings both (`claude plugin
   marketplace add` + `claude plugin install`). If that fails: `claude mcp add`
   and skill links in ~/.claude/skills.
-- Claude desktop app: an entry in claude_desktop_config.json (it has no CLI).
-  Its chat doesn't load skills from a folder, so only the tools arrive.
+- Claude desktop app: an entry in claude_desktop_config.json (it has no CLI),
+  which gives its chat the tools. Skills reach the app only through the user's
+  claude.ai account, so `connect` also builds the plugin zip for the user to
+  upload (Customize > Plugins) if they want.
+- Connecting either Claude agent connects every Claude agent installed.
 - pi: `pi mcp add`, and skill links in ~/.agents/skills.
 
 Registration goes through an agent's own CLI where it has one. A file Jarvis
@@ -88,6 +91,22 @@ def _desktop_installed(home: Path | None) -> bool:
             for p in (Path("/Applications/Claude.app"), _home(home) / "Applications" / "Claude.app")
         )
     return desktop_config_path(home).parent.is_dir()
+
+
+CLAUDE_FAMILY = ("claude", "claude-desktop")
+
+
+def expand(names: list[str], home: Path | None = None) -> list[str]:
+    """Asking for one Claude agent means every installed one: they share the account."""
+    out: list[str] = []
+    for name in names:
+        group = (
+            [n for n in CLAUDE_FAMILY if n == name or installed(AGENTS[n], home)]
+            if name in CLAUDE_FAMILY
+            else [name]
+        )
+        out += [n for n in group if n not in out]
+    return out
 
 
 def installed(agent: Agent, home: Path | None = None) -> bool:
@@ -297,8 +316,8 @@ def _connect_desktop(force: bool, home: Path | None) -> dict[str, Any]:
         ok=True,
         skills=[],
         tell_user=(
-            "Quit and reopen the Claude desktop app to load Jarvis's tools. Its chat "
-            "doesn't load skills from a folder; the skills work in Claude Code and pi."
+            "Quit and reopen the Claude desktop app to load Jarvis's tools. For the "
+            "skills there, upload the plugin zip (see below)."
         ),
     )
     return result

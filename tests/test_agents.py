@@ -135,3 +135,16 @@ def test_desktop_bad_json_is_left_alone(env):
 def test_unknown_agent():
     with pytest.raises(ValueError, match="unknown agent"):
         agents.connect("codex")
+
+
+def test_expand_claude_means_every_claude_agent(env):
+    home, _, _ = env
+    assert agents.expand(["claude"], home) == ["claude", "claude-desktop"]
+    assert agents.expand(["claude-desktop", "pi"], home) == ["claude", "claude-desktop", "pi"]
+    assert agents.expand(["pi"], home) == ["pi"]
+
+
+def test_expand_skips_claude_agents_not_installed(env, monkeypatch):
+    home, _, _ = env
+    monkeypatch.setattr(agents, "_desktop_installed", lambda home: False)
+    assert agents.expand(["claude"], home) == ["claude"]

@@ -1,6 +1,6 @@
 ---
 name: documents
-description: File, name and find the user's documents to keep (tax, home, car, health, insurance, contracts, receipts, manuals, warranties, ID) in the Records tree in iCloud Drive, and put renewal dates in Reminders. Use when the user says file this, where is my <document>, sort my documents inbox, or asks when something renews or expires.
+description: File, name and find the user's documents to keep (tax, home, car, health, insurance, contracts, receipts, manuals, warranties, ID) in the Records tree in iCloud Drive, and put renewal dates in Reminders. Use when the user says file this, where is my passport (or any document), sort my documents inbox, or asks when something renews or expires.
 ---
 
 # Documents

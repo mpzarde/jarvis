@@ -1,11 +1,15 @@
 {
   "name": "jarvis",
-  "owner": { "name": "Martin Zardecki" },
+  "owner": {
+    "name": "Martin Zardecki"
+  },
   "plugins": [
     {
       "name": "jarvis",
       "source": "./",
-      "description": "Personal system for Claude Code: skills for projects, journal, blog, documents, weekly review and the knowledge base, plus a small publish tool"
+      "description": "Personal assistant skills: projects, daily journal, weekly review, blog posts, filing documents, and an Obsidian knowledge base (ask, ingest, import, lint), plus setup and a small local tool for publishing and settings",
+      "displayName": "Jarvis personal assistant"
     }
-  ]
+  ],
+  "description": "Jarvis, a personal assistant plugin for Claude"
 }

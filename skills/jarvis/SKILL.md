@@ -37,7 +37,17 @@ Code through the Jarvis plugin, the Claude desktop app, pi with the skills)
 and prints a check of everything else. Then restart the agents and follow the
 `configure` skill: it asks for the folders and blog and fixes the rest through
 Jarvis's tools. `jarvis setup doctor` re-checks; `--fix` repairs (and installs
-missing tools) from a terminal. `jarvis connect <agent>` connects one agent.
+missing tools) from a terminal. `jarvis connect <agent>` connects one agent;
+`claude` means every Claude app installed.
+
+Connecting a Claude agent also builds a plugin zip (`jarvis package` builds it
+alone) and prints where it is. Offer the upload, don't push it: at claude.ai
+or in the desktop app, Customize > Plugins > Add > Upload plugin, then turn it
+on. That is the only way the skills reach the desktop app's chat, Code tab and
+Cowork. Jarvis's tools run only where the app starts local commands (Claude
+Code and Cowork on this computer, plus desktop chat through its config entry).
+If Claude Code has both the marketplace plugin and the uploaded one, suggest
+keeping one.
 
 ## 2. Where things stand
 ```bash

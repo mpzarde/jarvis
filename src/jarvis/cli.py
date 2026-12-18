@@ -3,11 +3,12 @@ tools through the Jarvis plugin; this command is for setup, checks and debugging
 Setup commands print JSON.
 
     jarvis setup                 create the config, then show what to do next
-    jarvis connect [agent ...]   connect Jarvis to claude, claude-desktop or pi (default: all found)
+    jarvis connect [agent ...]   connect Jarvis to claude (all Claude apps) or pi (default: all found)
     jarvis setup <action> ...    configure Jarvis (status, types, add, login, secret, ...)
     jarvis serve                 run the MCP server on stdio (the plugin starts it)
     jarvis providers             check every destination (human-readable)
     jarvis call <tool> k=v ...   call one MCP tool by hand (k=@file, k:=json, or -)
+    jarvis package [--out DIR]   zip the plugin to upload to claude.ai (Customize > Plugins)
     jarvis --skill [name]        print a skill (default: jarvis, the setup skill)
 """
 
@@ -159,8 +160,10 @@ def cmd_first_run(args) -> int:
     result = setup_mod.init(path)
     state = "created" if result["created"] else "found"
     print(f"Config: {result['config']} ({state})\n")
-    for agent in agents.detect():
-        _print_connect(agents.connect(agent.name))
+    names = [agent.name for agent in agents.detect()]
+    for name in names:
+        _print_connect(agents.connect(name))
+    _offer_upload(names)
     print()
     print(doctor.summary(doctor.run(path)))
     print(
@@ -202,10 +205,22 @@ def _print_connect(result: dict) -> None:
             print(f"  {result[key]}")
 
 
+def _offer_upload(names: list[str]) -> None:
+    """After connecting a Claude agent: the zip to upload, the user's choice."""
+    from . import agents, package
+
+    if not any(n in agents.CLAUDE_FAMILY for n in names):
+        return
+    offer = package.offer()
+    print(f"Plugin zip: {offer['zip'] if offer['ok'] else offer['error']}")
+    if offer["ok"]:
+        print(f"  {offer['tell_user']}")
+
+
 def cmd_connect(args) -> int:
     from . import agents
 
-    names = args.agents or [a.name for a in agents.detect()]
+    names = agents.expand(args.agents) if args.agents else [a.name for a in agents.detect()]
     if not names:
         print(
             "No supported agents found (Claude Code, the Claude desktop app, pi).", file=sys.stderr
@@ -220,6 +235,7 @@ def cmd_connect(args) -> int:
             return 2
         _print_connect(result)
         ok = ok and result["ok"]
+    _offer_upload(names)
     if ok:
         print("Restart each agent to see Jarvis's tools.")
     return 0 if ok else 1
@@ -239,6 +255,19 @@ def cmd_login(args) -> int:
     user = input("User name: ").strip()
     password = getpass.getpass("Password (used once, never stored): ")
     _print(setup_mod.login(_path(args), args.instance, user, password))
+    return 0
+
+
+def cmd_package(args) -> int:
+    from . import package
+
+    try:
+        target = package.build((args.out or package.default_out_dir()).expanduser())
+    except package.PackageError as exc:
+        print(exc, file=sys.stderr)
+        return 2
+    print(target)
+    print("Upload it at claude.ai: Customize > Plugins > Add > Upload plugin.")
     return 0
 
 
@@ -362,6 +391,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("tool")
     p.add_argument("arguments", nargs="*", help="key=value, key=@file, key:=json, {...} or -")
     p.set_defaults(fn=cmd_call)
+    p = sub.add_parser("package", help="zip the plugin to upload to claude.ai")
+    p.add_argument("--out", type=Path, help="folder for the zip (default: dist/ in the checkout)")
+    p.set_defaults(fn=cmd_package)
     _setup_parser(sub)
 
     args = parser.parse_args(argv)
