@@ -71,7 +71,9 @@ def test_offer_builds_from_this_checkout(tmp_path):
     offer = package.offer(tmp_path)
     assert offer["ok"] and offer["zip"].endswith(".zip")
     assert "Upload plugin" in offer["tell_user"]
-    assert "jarvis/.claude-plugin/plugin.json" in zipfile.ZipFile(offer["zip"]).namelist()
+    names = zipfile.ZipFile(offer["zip"]).namelist()
+    assert "jarvis/.claude-plugin/plugin.json" in names
+    assert "jarvis/.claude-plugin/icon.png" in names
 
 
 def test_offer_reports_instead_of_raising(tmp_path, monkeypatch):

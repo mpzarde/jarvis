@@ -33,6 +33,7 @@ packages = ["src/jarvis"]
 "skills" = "jarvis/_skills"
 "kb" = "jarvis/_kb"
 ".claude-plugin/plugin.json" = "jarvis/_plugin/plugin.json"
+".claude-plugin/icon.png" = "jarvis/_plugin/icon.png"
 
 [tool.hatch.build.targets.sdist]
 include = ["src", "skills", "kb", ".claude-plugin", "tests", "README.md", "docs"]
