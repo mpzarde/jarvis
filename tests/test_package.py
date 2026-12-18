@@ -27,6 +27,8 @@ def test_build_zips_manifest_and_skills(tmp_path):
         tmp_path / "dist", root / ".claude-plugin" / "plugin.json", root / "skills"
     )
     assert target.name == "jarvis-1.2.3.zip"
+    stamps = {i.date_time[:3] for i in zipfile.ZipFile(target).infolist()}
+    assert len(stamps) == 1  # every entry carries the build date
     names = zipfile.ZipFile(target).namelist()
     assert names == [
         "jarvis/.claude-plugin/plugin.json",

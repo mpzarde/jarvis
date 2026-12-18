@@ -1,7 +1,7 @@
 {
   "name": "jarvis",
   "displayName": "Jarvis personal assistant",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Personal assistant skills: projects, daily journal, weekly review, blog posts, filing documents, and an Obsidian knowledge base (ask, ingest, import, lint), plus setup and a small local tool for publishing and settings",
   "author": { "name": "Martin Zardecki" },
   "repository": "https://github.com/mpzarde/jarvis",

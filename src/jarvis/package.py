@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import zipfile
+from datetime import datetime
 from pathlib import Path
 
 # Frontmatter keys claude.ai accepts on upload; any other key fails the upload.
@@ -117,9 +118,15 @@ def build(out_dir: Path, manifest_path: Path | None = None, skills_dir: Path | N
     ]
     out_dir.mkdir(parents=True, exist_ok=True)
     target = out_dir / f"{name}-{version}.zip"
+    # Every entry gets the build time, so the upload reads as new, not as the
+    # date a skill was last edited.
+    stamp = datetime.now().timetuple()[:6]
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as zf:
         for path, arcname in files:
-            zf.write(path, f"{name}/{arcname}")
+            info = zipfile.ZipInfo(f"{name}/{arcname}", date_time=stamp)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, path.read_bytes())
     return target
 
 
