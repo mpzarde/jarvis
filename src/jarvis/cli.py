@@ -89,7 +89,7 @@ def cmd_kb(args) -> int:
 def cmd_providers(args) -> int:
     jarvis = _jarvis(args)
     rows = jarvis.providers(check=not args.no_check)
-    print(f"mode: {jarvis.config.mode}   config: {jarvis.config.path}")
+    print(f"config: {jarvis.config.path}")
     for row in rows:
         line = f"  {row['name']:<24} {row['type']:<10} {row['status']}"
         if row.get("error"):

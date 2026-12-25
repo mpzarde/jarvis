@@ -45,6 +45,13 @@ def run(capsys, *argv):
     return code, json.loads(capsys.readouterr().out)
 
 
+def test_providers_prints_config_and_rows(config, capsys):
+    assert main(["--config", str(config), "providers", "--no-check"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith(f"config: {config}\n")
+    assert "publish.blog" in out and "fake-blog" in out
+
+
 def test_call_publish_with_file_argument(config, tmp_path, capsys):
     post = tmp_path / "p.md"
     post.write_text("apostrophes don't break anything\n")
