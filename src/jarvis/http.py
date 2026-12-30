@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import urllib.error
 import urllib.request
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -48,15 +49,39 @@ def request(
     *,
     headers: dict[str, str] | None = None,
     json_body: Any = None,
+    form: tuple[dict[str, str], dict[str, tuple[str, str, bytes]]] | None = None,
     timeout: float = 30,
 ) -> Response:
-    """Send a request; the body, if any, is JSON. Never raises on HTTP status."""
+    """Send a request; the body, if any, is JSON or a multipart form
+    (fields, {name: (filename, content type, data)}). Never raises on HTTP status."""
     all_headers = {"User-Agent": USER_AGENT, "Accept": "application/json", **(headers or {})}
     data = None
     if json_body is not None:
         data = json.dumps(json_body).encode()
         all_headers["Content-Type"] = "application/json"
+    elif form is not None:
+        data, all_headers["Content-Type"] = multipart(*form)
     return transport(method, url, all_headers, data, timeout)
+
+
+def multipart(
+    fields: dict[str, str], files: dict[str, tuple[str, str, bytes]]
+) -> tuple[bytes, str]:
+    """Encode a multipart/form-data body. Returns (body, content type)."""
+    boundary = uuid.uuid4().hex
+    parts = []
+    for name, value in fields.items():
+        head = f'Content-Disposition: form-data; name="{name}"'
+        parts.append(f"--{boundary}\r\n{head}\r\n\r\n{value}\r\n".encode())
+    for name, (filename, content_type, content) in files.items():
+        safe = filename.replace('"', "%22").replace("\r", " ").replace("\n", " ")
+        head = (
+            f'Content-Disposition: form-data; name="{name}"; filename="{safe}"\r\n'
+            f"Content-Type: {content_type}"
+        )
+        parts.append(f"--{boundary}\r\n{head}\r\n\r\n".encode() + content + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    return b"".join(parts), f"multipart/form-data; boundary={boundary}"
 
 
 def error_text(resp: Response) -> str:

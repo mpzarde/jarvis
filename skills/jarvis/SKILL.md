@@ -6,7 +6,7 @@ description: Install, set up and check Jarvis, the user's personal system for Cl
 # Jarvis
 
 Jarvis is the user's personal system for Claude Code:
-- **Skills** (this plugin): `projects`, `journal`, `blog`, `documents`,
+- **Skills** (this plugin): `projects`, `journal`, `blog`, `500px`, `documents`,
   `weekly-review`, and this one.
 - **Knowledge base tooling** in the repo's `kb/` folder: vault setup and import.
 - **A small local MCP server** with three tools: `settings` and `configure`

@@ -21,6 +21,9 @@ A new place to publish to (e.g. another blog platform).
    ```
    - Implement the category's base class (`Publisher` for publish). Posting
      only adds: never edit or delete an existing post.
+   - If the platform hosts pictures, implement `check_images()` and
+     `upload_image(picture, alt)` (returns the public link). `core.py` finds,
+     cleans and replaces them. Without these, a post with local pictures is refused.
    - A type whose token comes from a login implements `login_field()` and
      `login(user, password)`; `jarvis setup login` then works for it.
    - Web APIs go through `jarvis.http.request`, which tests replace with a fake

@@ -53,8 +53,10 @@ class FakeHTTP:
         self.calls: list[dict] = []
 
     def __call__(self, method, url, headers, data, timeout):
+        is_form = headers.get("Content-Type", "").startswith("multipart/")
+        sent = None if is_form else json.loads(data or b"null")
         self.calls.append(
-            {"method": method, "url": url, "headers": headers, "json": json.loads(data or b"null")}
+            {"method": method, "url": url, "headers": headers, "json": sent, "data": data}
         )
         status, body = self.routes.get((method, url), (404, {"error_msg": "not found"}))
         return http.Response(status, {}, json.dumps(body).encode())

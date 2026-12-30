@@ -10,7 +10,8 @@ Who does what, and where things live. The reasons are in
 | Mail tidy | Duet | Gmail, bridge | rules in Claude memory |
 | Journal | Obsidian; Claude Code helps | `journal` skill, bridge | `personal/journal/YYYY-MM-DD.md` |
 | Projects | Claude Code; Duet shows the focus | `projects` skill, bridge | `personal/projects/<name>.md` + a Reminders list each |
-| Blog | Claude Code | `blog` skill, `publish` tool | write.as; zardecki.dev via its repo |
+| Blog | Claude Code | `blog` skill, `publish` tool, bridge for photos | write.as and Snap.as; zardecki.dev via its repo |
+| Photos on 500px | Claude Code prepares; I upload | `500px` skill, bridge | 500px |
 | Knowledge base | Claude Code | `kb-*` skills | the vaults |
 | Documents | Claude Code | `documents` skill | iCloud Drive `Records/` |
 | Weekly review | Claude Code, prompted by Duet | `weekly-review` skill | journal, project notes, Reminders |

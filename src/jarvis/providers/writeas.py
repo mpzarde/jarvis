@@ -14,7 +14,9 @@ trades them for a token and keeps only the token, in the keyring.
 
 A post goes to the blog. A draft goes to the account's drafts, unlisted, where
 the user can move it to the blog in write.as. Nothing is edited or deleted.
-API: https://developers.write.as/docs/api/
+Pictures go to Snap.as, Write.as's photo host (part of Write.as Pro), with the same
+token. A WriteFreely server has no photo host, so pictures are refused there.
+API: https://developers.write.as/docs/api/ and https://developers.snap.as/docs/api/
 """
 
 from __future__ import annotations
@@ -25,9 +27,11 @@ from urllib.parse import quote
 from .. import http
 from ..categories import ProviderError, Publisher
 from ..contract import Field, Preset
+from ..images import Picture
 from ..registry import provider_type
 
 DEFAULT_SITE = "https://write.as"
+SNAPAS_UPLOAD = "https://snap.as/api/photos/upload"
 
 
 def post_url(site: str, blog_url: str | None, collection: str, data: dict[str, Any]) -> str:
@@ -130,6 +134,32 @@ class WriteAs(Publisher):
         if not token:
             raise ProviderError(f"{self.name}: the login answered without a token")
         return token
+
+    def check_images(self) -> None:
+        # Also keeps another server's token from being sent to Snap.as.
+        if self.site != DEFAULT_SITE:
+            raise ProviderError(
+                f"{self.name}: pictures can only be uploaded for write.as (to Snap.as), "
+                f"not {self.site}; use links to pictures already online"
+            )
+
+    def upload_image(self, picture: Picture, alt: str) -> str:
+        self.check_images()
+        resp = http.request(
+            "POST",
+            SNAPAS_UPLOAD,
+            headers={"Authorization": self.secret("token")},  # bare, unlike write.as
+            form=(
+                {"alt_text": alt} if alt else {},
+                {"file": (picture.filename, picture.content_type, picture.data)},
+            ),
+        )
+        if resp.status not in (200, 201):
+            raise ProviderError(f"Snap.as, {picture.filename}: {http.error_text(resp)}")
+        url = (self._data(resp) or {}).get("url")
+        if not url:
+            raise ProviderError(f"Snap.as, {picture.filename}: answered without a link")
+        return url
 
     def publish(self, title: str, body: str, draft: bool) -> dict[str, Any]:
         collection = str(self.require("collection"))

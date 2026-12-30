@@ -4,14 +4,14 @@
 
 A personal system for Claude Code. Jarvis is:
 - **Skills** for the work done at a desktop: `projects`, `journal`, `blog`,
-  `documents`, `weekly-review`, and the knowledge-base skills `kb-ingest`,
+  `500px`, `documents`, `weekly-review`, and the knowledge-base skills `kb-ingest`,
   `kb-ask`, `kb-lint`, `kb-import`.
 - **Knowledge-base tooling** ([`kb/`](kb/README.md)): LLM-maintained Obsidian
   vaults, one per domain, kept in step by Obsidian Sync.
 - **A small local MCP server**, for Claude Code, the Claude desktop app and
   pi: `settings` and `configure` keep your folders (knowledge base, vault,
   documents) and blogs in one config every agent shares, and `publish` posts a
-  finished piece to write.as (or a WriteFreely blog).
+  finished piece, with its pictures, to write.as (or text to a WriteFreely blog).
 
 It works alongside:
 - **Duet**, which sends the morning brief and reminders and tidies mail.
@@ -53,6 +53,7 @@ and fixes everything else (vault, folders, Obsidian settings, links).
 | "start a new project", "where's Big Red Country at?", "what should I work on?" | `projects` |
 | "help me write today's journal", "look back at my week" | `journal` |
 | "let's write a post about ...", "publish it" | `blog` |
+| "put this photo on 500px" | `500px` |
 | "file the documents inbox", "where's my car insurance?" | `documents` |
 | "weekly review" | `weekly-review` |
 | "set up Jarvis", "file documents somewhere else", "add my blog" | `configure` |

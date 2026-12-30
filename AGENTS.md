@@ -46,8 +46,8 @@ was retired in 0.2 and lives only in git history. Don't bring it back.
 ## Layout
 - `.claude-plugin/`: the plugin (`plugin.json`: skills and the server) and a
   marketplace listing this repo. Check with `claude plugin validate .`.
-- `src/jarvis/`: the server (`core.py` holds logic and safety rules; `server.py`
-  and `cli.py` stay thin), `providers/` (`writeas.py`), setup (`setup.py`,
+- `src/jarvis/`: the server (`core.py` holds logic and safety rules, `images.py`
+  cleans pictures for upload; `server.py` and `cli.py` stay thin), `providers/` (`writeas.py`), setup (`setup.py`,
   `contract.py`, `configfile.py`, `secret_entry.py`) and agent connection
   (`agents.py`: `jarvis connect claude|claude-desktop|pi`).
 - `skills/<name>/SKILL.md`: the skills (the plugin's), also shipped in the

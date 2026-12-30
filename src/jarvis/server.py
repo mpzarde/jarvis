@@ -29,7 +29,8 @@ Jarvis holds the user's settings and does what Claude's connectors don't.
 `publish` reaches; skills read paths from it instead of guessing. `configure`
 saves what the user tells you (ask first; never invent paths). `publish` posts a
 finished piece of writing to a configured blog, only when the user has said to
-publish that exact text (`draft: true` to look first). Jarvis never edits or
+publish that exact text (`draft: true` to look first); pictures on this computer
+that the post shows are uploaded with it, drafts included. Jarvis never edits or
 deletes a post, and never takes a password or token: the user logs in with
 `jarvis setup login` in a terminal.
 """
@@ -186,7 +187,14 @@ def build(jarvis: Jarvis) -> MCPServer:
             str, Field(description="A destination from `destinations`, e.g. publish.blog")
         ],
         title: Annotated[str, Field(description="The post's title")],
-        body: Annotated[str, Field(description="The post in Markdown, without the title")],
+        body: Annotated[
+            str,
+            Field(
+                description="The post in Markdown, without the title. Show a picture from "
+                "this computer by its full path, ![alt text](/full/path.jpg): it's uploaded "
+                "without metadata (no location) and its public link put in"
+            ),
+        ],
         draft: Annotated[
             bool,
             Field(

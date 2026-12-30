@@ -16,7 +16,7 @@ cover, so there is one category.
 ## Provider types
 | Type | Serves | How | Setup |
 |---|---|---|---|
-| `writeas` | publish | write.as / WriteFreely API with an access token; posts to a blog (collection) or saves an unlisted draft in the account | `--preset write.as` or `writefreely`; `collection` (the blog's alias); `blog_url` for a custom domain; token from `jarvis setup login` |
+| `writeas` | publish | write.as / WriteFreely API with an access token; posts to a blog (collection) or saves an unlisted draft in the account; pictures on this computer go to Snap.as (write.as only) | `--preset write.as` or `writefreely`; `collection` (the blog's alias); `blog_url` for a custom domain; token from `jarvis setup login` |
 
 ```toml
 [publish.blog]
@@ -25,6 +25,18 @@ site = "https://write.as"
 collection = "myblog"
 token = "keychain:jarvis/publish.blog.token"
 ```
+
+### Pictures
+A post can show pictures on this computer by full path
+(`![alt](/full/path.jpg)`, or `<img src="...">`). `publish` checks that all of
+them are readable, uploads a copy of each (JPEG or PNG, at most 2560 px, no
+metadata), puts the links in the post, then posts. If one fails, nothing is
+posted. Uploads are logged in `uploads.jsonl` in the state folder, so a retry
+reuses them. Images in code are left alone; reference-style images
+(`![alt][ref]`) aren't uploaded.
+
+For `writeas` they go to [Snap.as](https://developers.snap.as/docs/api/), part of
+Write.as Pro, with the blog's own token. Deleting one is done on Snap.as.
 
 ## Accounts
 `[accounts.<name>]` holds options shared by several instances (e.g. one

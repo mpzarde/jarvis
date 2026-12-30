@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
 
 from .contract import Field, Preset
+from .images import Picture
 from .secrets import resolve
 
 if TYPE_CHECKING:
@@ -124,6 +125,16 @@ class Publisher(Provider):
     @abstractmethod
     def publish(self, title: str, body: str, draft: bool) -> dict[str, Any]:
         """Post. Return {"url", "id", "draft": bool, ...}."""
+
+    def check_images(self) -> None:
+        """Raise ProviderError if this destination has nowhere to put pictures."""
+        raise ProviderError(
+            f"{self.name} can't upload pictures; use links to pictures already online"
+        )
+
+    def upload_image(self, picture: Picture, alt: str) -> str:
+        """Upload a picture for a post and return its public link."""
+        raise NotImplementedError
 
 
 # Which base class a provider must implement to serve each category.

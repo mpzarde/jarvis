@@ -73,6 +73,11 @@ Specific hosts are in `AGENTS.local.md` (not committed).
   through the write.as API. The token stays in the keyring and never enters a
   chat. `publish` only reaches named destinations in the config, so another
   platform can be added the same way later.
+- **Pictures in a write.as post: uploaded by `publish`** to Snap.as, without
+  metadata, with the links put in the post (added 2026-12-30, after doing it by
+  hand for the first post).
+- **500px: a handoff.** It closed its open API in 2018. The `500px` skill finds
+  and exports the photo and writes the title, description and tags; I upload it.
 - **zardecki.dev (static site, files plus git push to GitHub Pages): a
   handoff.** Too particular to build into Jarvis. The `blog` skill gives the
   finished post plus a prompt to run in `~/projects/zardeckidev`, which owns

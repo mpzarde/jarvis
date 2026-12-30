@@ -16,8 +16,8 @@ one small local tool, `publish`, shipped as a Claude Code plugin.
    and junks on its own.
 2. **Try each skill for real** and tune it: start the three projects with
    `projects`, a journal entry, a weekly review, file the first documents.
-3. **First write.as post**: `jarvis setup add publish.blog ...`, `jarvis setup
-   login publish.blog`, then the `blog` skill.
+3. **First post with pictures** through `publish`, and a first photo through the
+   `500px` skill (turn on **Allow export** for Photos in the bridge).
 
 ## Then
 - **A bridge-down alert** that doesn't wait for the morning brief: a check
@@ -42,6 +42,9 @@ one small local tool, `publish`, shipped as a Claude Code plugin.
   there.
 
 ## Done
+- `publish` uploads a post's local pictures to Snap.as, without metadata; a
+  `500px` handoff skill (0.5).
+- First write.as post.
 - Settings in the config (`[kb]`, `[documents]`, blogs) behind `settings` and
   `configure` tools and a `configure` skill that asks for them, so Claude and
   pi share them; kb tooling ships in the package (`jarvis setup kb`) (0.3).

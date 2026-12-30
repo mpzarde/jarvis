@@ -4,22 +4,29 @@ Safety rules live here, not in prompts:
 - `publish` reaches only the publish instances named in the config; the agent
   never supplies a URL, address or token.
 - Publishing only adds: nothing edits or deletes an existing post.
+- Pictures on this computer that a post shows are uploaded without metadata, and
+  only when all of them are readable; if one fails, nothing is posted.
 - Every publish is logged to the state folder (`published.jsonl`).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import time
 from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import datetime
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from . import contract, registry
+from . import contract, images, registry
 from .categories import Context, Provider, Publisher
 from .config import Config, ProviderSpec
 
 CHECK_TIMEOUT = 45.0  # under the 60 s many agents allow a tool call
+# Uploads stop after this and ask to be called again, so that a slow batch can't
+# outlast the agent's timeout and post after the agent has given up (and retried).
+UPLOAD_BUDGET = 20.0
 
 
 class JarvisError(Exception):
@@ -125,15 +132,60 @@ class Jarvis:
         if not body.strip():
             raise JarvisError("body is empty")
         try:
+            body, uploaded = self._upload_images(publisher, body)
             result = publisher.publish(title.strip(), body.strip() + "\n", draft)
         except Exception as exc:
             raise JarvisError(f"{destination}: {_describe(exc)}") from exc
+        if uploaded:
+            result = {**result, "images": uploaded}
         self._log({"op": "publish", "destination": destination, "title": title, **result})
         return {"destination": destination, **result}
 
-    def _log(self, record: dict[str, Any]) -> None:
-        """Append to the publish log: what went out, where, and when."""
+    def _upload_images(self, publisher: Publisher, body: str) -> tuple[str, list[dict[str, str]]]:
+        """Upload the local pictures a post shows; return the body with their links."""
+        found = images.local_images(body)
+        if not found:
+            return body, []
+        publisher.check_images()
+        started = time.monotonic()
+        # Every picture must be readable before the first one goes out.
+        files = {target: images.find_file(target) for target in found}
+        pictures = {target: images.prepare(path) for target, path in files.items()}
+        done = self._uploads(publisher.name)
+        links: dict[str, str] = {}
+        for i, (target, picture) in enumerate(pictures.items()):
+            alt = found[target]
+            key = hashlib.sha256(alt.encode() + b"\0" + picture.data).hexdigest()
+            if key not in done:
+                if time.monotonic() - started > UPLOAD_BUDGET:
+                    raise JarvisError(
+                        f"uploaded {i} of {len(pictures)} pictures so far and posted nothing; "
+                        "call publish again with the same text to continue"
+                    )
+                done[key] = publisher.upload_image(picture, alt)
+                record = {"destination": publisher.name, "key": key, "url": done[key]}
+                self._log({**record, "file": str(files[target])}, "uploads.jsonl")
+            links[target] = done[key]
+        if time.monotonic() - started > UPLOAD_BUDGET + 5:
+            raise JarvisError(
+                "all pictures are uploaded but nothing is posted yet; "
+                "call publish again with the same text to post it"
+            )
+        uploaded = [{"file": str(files[t]), "url": url} for t, url in links.items()]
+        return images.replace(body, links), uploaded
+
+    def _uploads(self, destination: str) -> dict[str, str]:
+        """{key: link} of pictures already uploaded, so a retry doesn't upload them twice."""
+        try:
+            lines = (self.ctx.state_dir / "uploads.jsonl").read_text().splitlines()
+        except FileNotFoundError:
+            return {}
+        records = [json.loads(line) for line in lines if line.strip()]
+        return {r["key"]: r["url"] for r in records if r["destination"] == destination}
+
+    def _log(self, record: dict[str, Any], name: str = "published.jsonl") -> None:
+        """Append to a log in the state folder: what went out, where, and when."""
         self.ctx.state_dir.mkdir(parents=True, exist_ok=True)
         record = {"at": self.ctx.now().isoformat(), **record}
-        with (self.ctx.state_dir / "published.jsonl").open("a") as fh:
+        with (self.ctx.state_dir / name).open("a") as fh:
             fh.write(json.dumps(record) + "\n")

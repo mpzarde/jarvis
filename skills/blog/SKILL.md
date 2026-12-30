@@ -30,13 +30,33 @@ Keep the working draft in the personal vault (`kb.vault.path` from Jarvis's
 `settings` tool) as `projects/blog/<slug>.md` if the user wants it kept
 between sessions (ask the first time).
 
+## Pictures (write.as)
+Put pictures in the draft by their full path on this computer:
+`![A short description](/full/path/photo.jpg)`. `publish` uploads each one to
+Snap.as (part of Write.as Pro) and puts its link in the post, so the user never
+uploads by hand.
+- Use files the user gives you, or find them in Photos through the iCloud MCP
+  Bridge: `photos_search` (`preview: true`), then `photos_export`, which
+  saves to `~/Library/Mobile Documents/com~apple~CloudDocs/Photos Export/`. If
+  there's no `photos_export` tool, ask the user to export the picture from Photos,
+  or to turn on **Allow export** for Photos in the bridge app ("Allow changes"
+  isn't needed).
+- Look at each picture and write its description (the alt text) from what it shows.
+- HEIC, JPEG, PNG and WebP work, animated GIFs don't. The copy that's uploaded has
+  no metadata (no location or camera); the file itself isn't changed.
+- Pictures already online stay as links. A WriteFreely blog takes only those.
+
 ## Publish to write.as
-1. Show the final title and the whole body once more.
+1. Show the final title and the whole body once more, and list the pictures that
+   will be uploaded.
 2. Publish only when the user says to publish that text ("publish it", "post
    it"). "Looks good" isn't a yes to publish; ask.
 3. Call `publish` with the destination, title and body (Markdown, without the
    title). `draft: true` when the user wants to look at it on write.as first;
    it lands in their drafts, unlisted, and they move it to the blog there.
+   Pictures are uploaded for a draft too, and anyone with their link can see them.
+   If a picture fails, nothing is posted. Fix it and call again with the same
+   text: pictures already up aren't uploaded twice.
 4. Give the user the link. Jarvis can't edit or delete a post: changes after
    publishing are made on write.as.
 
